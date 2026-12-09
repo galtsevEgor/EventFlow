@@ -15,6 +15,11 @@
   color: var(--ef-ink);
   background: var(--ef-paper);
 }
+@media (prefers-reduced-motion: no-preference) {
+  :root {
+    scroll-behavior: smooth;
+  }
+}
 body {
   margin: 0;
   line-height: 1.55;
@@ -224,6 +229,7 @@ h2 {
 }
 .featured-ticket a:hover {
   text-decoration: underline;
+  background: #fff0b5;
 }
 .featured-ticket a:focus-visible {
   outline-color: white;
@@ -486,12 +492,14 @@ h2 {
   border-radius: 8px;
   background: white;
   box-shadow: 0 8px 24px #281b2526;
+  animation: ef-appear var(--ef-motion-quick) var(--ef-motion-ease);
 }
 .search-suggestions li {
   padding: 10px;
   border-radius: 4px;
   cursor: pointer;
   overflow-wrap: anywhere;
+  transition: background-color var(--ef-motion-quick) var(--ef-motion-ease);
 }
 .search-suggestions li[aria-selected='true'],
 .search-suggestions li:hover {
@@ -575,8 +583,9 @@ summary:focus-visible {
   height: 100%;
   color: inherit;
   text-decoration: none;
+  border-radius: inherit;
 }
-.event-link:hover h3 {
+.event-link:is(:hover, :focus-visible) h3 {
   text-decoration: underline;
   text-underline-offset: 4px;
 }
@@ -613,6 +622,7 @@ summary:focus-visible {
   display: flex;
   align-items: end;
   min-width: 0;
+  overflow: hidden;
   border-radius: 9px 0 0 9px;
   color: white;
   background: var(--ef-night);
@@ -660,6 +670,10 @@ summary:focus-visible {
   border-left: 2px dashed #695174;
   border-radius: 0 9px 9px 0;
   background: var(--stub-paper);
+  transition: background-color var(--ef-motion-quick) var(--ef-motion-ease);
+}
+.event-link:is(:hover, :focus-visible) .event-stub {
+  background-color: color-mix(in srgb, var(--stub-paper), white 28%);
 }
 .event-stub::before,
 .event-stub::after {
@@ -862,6 +876,10 @@ summary:focus-visible {
   color: white;
   border-color: var(--ef-brand);
 }
+.seat[aria-pressed='false']:enabled:hover {
+  background: var(--ef-brand-soft);
+  border-color: var(--ef-brand);
+}
 .seat:disabled:not([aria-pressed='true']) {
   background: #e5e6e3;
   color: #747b73;
@@ -1013,8 +1031,9 @@ summary:focus-visible {
   color: var(--ef-ink);
   text-decoration: none;
 }
-.order-summary:hover {
+.order-summary:is(:hover, :focus-visible) {
   border-color: var(--ef-brand);
+  background: var(--ef-surface);
 }
 @media (max-width: 960px) {
   .public-event-grid {
@@ -1214,6 +1233,7 @@ summary:focus-visible {
   align-items: center;
   gap: 8px;
   min-width: 0;
+  animation: ef-appear var(--ef-motion-quick) var(--ef-motion-ease);
 }
 .picked-seat-remove {
   display: grid;
@@ -1227,7 +1247,7 @@ summary:focus-visible {
   font-size: 23px;
   line-height: 1;
 }
-.picked-seat-remove:hover {
+.picked-seat-remove:enabled:hover {
   background: #25173416;
 }
 .picked-seat-remove:disabled {
@@ -1297,6 +1317,27 @@ summary:focus-visible {
 .order-status[data-state='REFUNDED'] {
   background: #eae8f3;
   color: #534166;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .catalog-filter-drawer summary::before {
+    transition: transform var(--ef-motion-base) var(--ef-motion-ease);
+  }
+}
+@media (prefers-reduced-motion: no-preference) and (hover: hover) and (pointer: fine) {
+  .site-header .brand-mark,
+  .featured-event::before,
+  .event-poster img {
+    transition: transform var(--ef-motion-image) var(--ef-motion-ease);
+  }
+  .site-header .brand:is(:hover, :focus-visible) .brand-mark {
+    transform: rotate(0deg);
+  }
+  .featured-event:is(:hover, :focus-within)::before {
+    transform: translateX(5px) rotate(2.5deg);
+  }
+  .event-link:is(:hover, :focus-visible) .event-poster img {
+    transform: scale(1.055);
+  }
 }
 @media (max-width: 820px) {
   .site-header-inner {

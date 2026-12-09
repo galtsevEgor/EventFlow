@@ -144,7 +144,7 @@ export function VenueMapView(props: VenueMapViewProps) {
         }}
       />
       {!listVisible && (
-        <p style={{ minHeight: '1.5em', fontSize: 14, margin: '6px 0' }}>
+        <p className="ef-map-hint" data-seat-preview={tooltip ? '' : undefined}>
           {tooltip ||
             'Нажмите на место, чтобы выбрать его. Масштаб меняется колесом мыши или жестом двумя пальцами.'}
         </p>
