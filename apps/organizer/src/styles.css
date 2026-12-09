@@ -167,9 +167,6 @@
   color: #5f6f65;
   font-size: 22px;
 }
-.event-card .ef-button {
-  margin: 4px 8px 4px 0;
-}
 @media (max-width: 680px) {
   .schedule-fields,
   .grid-tools,
@@ -232,7 +229,7 @@ a {
   background:
     radial-gradient(circle at 0 50%, var(--ef-paper) 3px, transparent 3.5px),
     radial-gradient(circle at 100% 50%, var(--ef-paper) 3px, transparent 3.5px),
-    linear-gradient(110deg, transparent 56%, #ffab91 57% 63%, transparent 64%), var(--ef-brand);
+    linear-gradient(110deg, transparent 56%, #d8bdf7 57% 63%, transparent 64%), var(--ef-brand);
   transform: rotate(-8deg);
 }
 .topbar nav {
@@ -250,7 +247,7 @@ a {
   min-height: 320px;
   border-radius: var(--ef-radius);
   color: white;
-  background: radial-gradient(ellipse at 100% 95%, #723b3d, transparent 55%), var(--ef-night);
+  background: radial-gradient(ellipse at 100% 95%, #5b3584, transparent 55%), var(--ef-night);
 }
 .welcome h1 {
   font-size: clamp(36px, 6vw, 68px);
@@ -271,26 +268,21 @@ a {
   padding-top: 23px;
 }
 .workspace-heading {
-  padding: clamp(16px, 3vw, 32px);
-  border-radius: var(--ef-radius);
-  color: white;
-  background: radial-gradient(ellipse at 100% 90%, #743c3b, transparent 60%), var(--ef-night);
+  padding: 5px 0 18px;
+  border-bottom: 1px solid var(--ef-border);
 }
 .workspace-heading h1 {
   margin: 0;
   font-size: clamp(30px, 4.3vw, 49px);
   letter-spacing: -0.065em;
 }
-.workspace-heading .ef-button,
 .welcome .login-link {
   color: var(--ef-ink);
   background: var(--ef-accent);
 }
-.workspace-heading .ef-button:hover,
 .welcome .login-link:hover {
-  background: #ffc0ad;
+  background: #fff0b5;
 }
-.workspace-heading .ef-button:focus-visible,
 .welcome .login-link:focus-visible {
   outline-color: white;
 }
@@ -413,31 +405,70 @@ h3 {
 }
 .event-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr));
-  align-items: start;
-  gap: 18px;
+  gap: 12px;
 }
 .event-card {
-  padding: 24px;
+  display: grid;
+  grid-template-columns: 116px minmax(0, 1fr) minmax(180px, 0.64fr);
+  align-items: start;
+  gap: 14px 20px;
+  padding: clamp(12px, 2vw, 18px);
   border: 1px solid var(--ef-border);
   border-radius: 12px;
   background: var(--ef-surface);
-  box-shadow: inset 0 3px var(--ef-brand-soft);
   overflow-wrap: anywhere;
 }
 .event-card h3 {
-  margin: 0 0 10px;
+  margin: 0 0 7px;
 }
-.event-card .cover-preview {
-  margin-bottom: 12px;
+.event-card .cover-preview,
+.event-cover-empty {
+  display: grid;
+  width: 100%;
+  aspect-ratio: 1;
+  margin: 0;
+  object-fit: cover;
+  border-radius: 7px;
 }
-.publication-status > .ef-button {
-  margin-left: 8px;
+.event-cover-empty {
+  place-items: center;
+  padding: 6px;
+  background: var(--ef-brand-soft);
+  color: var(--ef-muted);
+  font-size: 12px;
+  text-align: center;
+}
+.event-card-actions,
+.publication-status {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.event-card-actions:empty {
+  display: none;
+}
+.event-card-actions .ef-button {
+  padding-inline: 10px;
+}
+.publication-status > p {
+  flex-basis: 100%;
 }
 .event-card p {
+  margin: 0 0 12px;
   color: var(--ef-muted);
   line-height: 1.6;
   white-space: pre-wrap;
+}
+@media (max-width: 890px) {
+  .event-card {
+    grid-template-columns: minmax(58px, 95px) minmax(0, 1fr);
+  }
+  .event-card-actions {
+    grid-column: 1 / -1;
+    border-top: 1px dashed var(--ef-border);
+    padding-top: 10px;
+  }
 }
 .ef-dialog form {
   margin: 22px 0 16px;

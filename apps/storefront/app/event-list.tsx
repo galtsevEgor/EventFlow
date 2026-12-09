@@ -34,20 +34,22 @@ export function EventList({
           {result.events.map((event, index) => (
             <article className="public-event-card" key={event.id} data-analytics-event={event.id}>
               <Link href={`/events/${event.id}`} className="event-link">
-                {event.coverId ? (
-                  <img
-                    src={`/api/v1/covers/${event.coverId}`}
-                    alt=""
-                    loading="lazy"
-                    width={640}
-                    height={400}
-                  />
-                ) : (
-                  <div className={`event-poster poster-${index % 3}`} aria-hidden="true" />
-                )}
-                <div className="card-content">
-                  <p className="event-city">{event.city}</p>
-                  <h3>{event.title}</h3>
+                <div className={`event-poster poster-${index % 3}`}>
+                  {event.coverId && (
+                    <img
+                      src={`/api/v1/covers/${event.coverId}`}
+                      alt=""
+                      loading="lazy"
+                      width={640}
+                      height={400}
+                    />
+                  )}
+                  <div className="card-content">
+                    <h3>{event.title}</h3>
+                    <p>{event.city}</p>
+                  </div>
+                </div>
+                <div className="event-stub">
                   <time dateTime={event.startsAt}>
                     {formatDate(event.startsAt, event.timeZone)}
                   </time>

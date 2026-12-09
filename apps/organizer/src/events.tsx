@@ -96,54 +96,60 @@ export function Events({ id, role }: { id: string; role: Schemas['Role'] }) {
       <div className="event-grid">
         {events.data?.events.map((event) => (
           <article className="event-card" key={event.id}>
-            {event.coverId && (
+            {event.coverId ? (
               <img
                 className="cover-preview"
                 loading="lazy"
                 src={`/api/v1/organizations/${id}/events/${event.id}/cover?v=${event.coverId}`}
                 alt={`Афиша: ${event.title}`}
               />
+            ) : (
+              <div className="event-cover-empty">Без афиши</div>
             )}
-            <h3>{event.title}</h3>
-            <EventPublication
-              id={id}
-              event={event}
-              canEdit={canEdit}
-              pendingCopy={hasPendingCopy(subject, id, event.id)}
-            />
-            {canEdit && event.publication?.state === 'PUBLISHED' && (
-              <WaitlistSettings organizationId={id} eventId={event.id} />
-            )}
-            <p>{event.description || 'Описание ещё не добавлено.'}</p>
-            {!event.publication && (
-              <Button variant="secondary" onClick={() => setCollaborating(event)}>
-                Совместный редактор
-              </Button>
-            )}
-            {event.publication?.state === 'PUBLISHED' && (
-              <Button variant="secondary" onClick={() => setAdmission(event)}>
-                Контроль входа
-              </Button>
-            )}
-            {canEdit && (
-              <Button variant="secondary" onClick={() => setCover(event)}>
-                Афиша
-              </Button>
-            )}
-            {canEdit && (
-              <Button
-                variant="secondary"
-                disabled={!!event.publication}
-                onClick={() => setConfiguring(event)}
-              >
-                Настроить продажи
-              </Button>
-            )}
-            {canEdit && (
-              <Button variant="secondary" onClick={() => edit(event)}>
-                Редактировать
-              </Button>
-            )}
+            <div className="event-card-summary">
+              <h3>{event.title}</h3>
+              <p>{event.description || 'Описание ещё не добавлено.'}</p>
+              <EventPublication
+                id={id}
+                event={event}
+                canEdit={canEdit}
+                pendingCopy={hasPendingCopy(subject, id, event.id)}
+              />
+              {canEdit && event.publication?.state === 'PUBLISHED' && (
+                <WaitlistSettings organizationId={id} eventId={event.id} />
+              )}
+            </div>
+            <div className="event-card-actions">
+              {!event.publication && (
+                <Button variant="secondary" onClick={() => setCollaborating(event)}>
+                  Совместный редактор
+                </Button>
+              )}
+              {event.publication?.state === 'PUBLISHED' && (
+                <Button variant="secondary" onClick={() => setAdmission(event)}>
+                  Контроль входа
+                </Button>
+              )}
+              {canEdit && (
+                <Button variant="secondary" onClick={() => setCover(event)}>
+                  Афиша
+                </Button>
+              )}
+              {canEdit && (
+                <Button
+                  variant="secondary"
+                  disabled={!!event.publication}
+                  onClick={() => setConfiguring(event)}
+                >
+                  Настроить продажи
+                </Button>
+              )}
+              {canEdit && (
+                <Button variant="secondary" onClick={() => edit(event)}>
+                  Редактировать
+                </Button>
+              )}
+            </div>
           </article>
         ))}
       </div>

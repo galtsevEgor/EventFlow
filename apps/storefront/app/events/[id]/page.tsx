@@ -54,28 +54,19 @@ export default async function EventPage({ params }: Props) {
           Все мероприятия
         </Link>
         <div className="event-heading">
-          <div>
-            <p className="eyebrow">{event.city}</p>
-            <h1>{event.title}</h1>
-          </div>
+          <h1>{event.title}</h1>
           <FavoriteButton id={event.id} />
         </div>
-        <div className="detail-grid">
-          <div className="event-story">
-            {event.coverId && (
-              <img
-                className="detail-cover"
-                src={`/api/v1/covers/${event.coverId}`}
-                alt={`Афиша: ${event.title}`}
-                width={1000}
-                height={700}
-              />
-            )}
-            <div className="event-description-block">
-              <h2>О мероприятии</h2>
-              <p className="event-description">{event.description}</p>
-            </div>
-          </div>
+        <div className={event.coverId ? 'detail-grid' : 'detail-grid detail-grid--without-cover'}>
+          {event.coverId && (
+            <img
+              className="detail-cover"
+              src={`/api/v1/covers/${event.coverId}`}
+              alt={`Афиша: ${event.title}`}
+              width={1000}
+              height={700}
+            />
+          )}
           <aside className="event-info" aria-label="Время и место">
             <h2>Когда и где</h2>
             <p>
@@ -93,6 +84,10 @@ export default async function EventPage({ params }: Props) {
             <h2 id="booking-title">Билеты</h2>
             <SalePanel id={event.id} timeZone={event.timeZone} />
           </section>
+        </div>
+        <div className="event-story">
+          <h2>О мероприятии</h2>
+          <p className="event-description">{event.description}</p>
         </div>
       </section>
       <Suspense

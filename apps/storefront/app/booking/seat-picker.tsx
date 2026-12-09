@@ -1,5 +1,5 @@
 'use client';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiRequestError, unwrap, type Schemas } from '@eventflow/api-client';
 import { Alert, Button } from '@eventflow/ui';
@@ -70,6 +70,7 @@ function Selection({
 }) {
   const cache = useQueryClient();
   const storageKey = `eventflow:reservation:${buyer}:${sale.id}`;
+  const ticket = useRef<HTMLElement>(null);
   const [pending, setPending] = useState(() => restore(storageKey));
   const [selected, setSelected] = useState<string[]>([]);
   const orders = useQuery({
@@ -125,6 +126,7 @@ function Selection({
     reserve.isPending ||
     !orders.isSuccess;
   const chosenIds = chosen.map((seat) => seat.seatId);
+  const total = chosen.reduce((sum, seat) => sum + seat.priceMinor, 0);
   function select(id: string) {
     if (disabled || !sale.seats.some((seat) => seat.seatId === id && seat.state === 'AVAILABLE'))
       return;
@@ -144,33 +146,64 @@ function Selection({
           <Button onClick={() => void orders.refetch()}>Повторить</Button>
         </Alert>
       )}
-      <p className="muted">Выберите от 1 до 6 мест. Бронь действует до 10 минут.</p>
-      <SaleSeats sale={sale} selectedIds={chosenIds} disabled={disabled} onSelect={select} />
-      <div className="selection-summary" aria-live="polite">
-        <span>Выбрано: {chosen.length}</span>
-        <strong>{money(chosen.reduce((sum, seat) => sum + seat.priceMinor, 0))}</strong>
+      <div className="seat-stage">
+        <SaleSeats sale={sale} selectedIds={chosenIds} disabled={disabled} onSelect={select} />
       </div>
-      {pending && (
-        <Alert>
-          Сохранили запрос. Повторите его, чтобы узнать результат; новая бронь не создастся.
-        </Alert>
-      )}
-      {reserve.error && (
-        <Alert>
-          {reserve.error instanceof ApiRequestError
-            ? reserve.error.message
-            : pending
-              ? 'Не удалось получить ответ. Повторите сохранённый запрос.'
-              : 'Не удалось сохранить запрос в браузере. Разрешите хранение данных для этого сайта.'}
-        </Alert>
-      )}
-      <Button
-        className="reservation-action"
-        disabled={reserve.isPending || (!pending && (disabled || !chosen.length))}
-        onClick={() => reserve.mutate()}
-      >
-        {reserve.isPending ? 'Бронируем…' : pending ? 'Повторить запрос' : 'Забронировать'}
-      </Button>
+      <aside className="reservation-ticket" aria-label="Ваш билет" tabIndex={-1} ref={ticket}>
+        <h3>Ваш билет</h3>
+        {chosen.length > 0 ? (
+          <ul className="picked-seats">
+            {chosen.map((seat) => (
+              <li key={seat.seatId}>
+                <span>
+                  Ряд {seat.row}, место {seat.number}
+                </span>
+                <strong>{money(seat.priceMinor)}</strong>
+                <button
+                  type="button"
+                  className="picked-seat-remove"
+                  aria-label={`Убрать место ${seat.number}, ряд ${seat.row}`}
+                  disabled={disabled}
+                  onClick={() => {
+                    select(seat.seatId);
+                    ticket.current?.focus({ preventScroll: true });
+                  }}
+                >
+                  <span aria-hidden="true">×</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="reservation-empty">Выберите до 6 мест на схеме или в списке.</p>
+        )}
+        <p className="selection-summary" aria-live="polite">
+          <span>Выбрано: {chosen.length} · Итого</span>
+          <strong>{money(total)}</strong>
+        </p>
+        {pending && (
+          <Alert>
+            Сохранили запрос. Повторите его, чтобы узнать результат; новая бронь не создастся.
+          </Alert>
+        )}
+        {reserve.error && (
+          <Alert>
+            {reserve.error instanceof ApiRequestError
+              ? reserve.error.message
+              : pending
+                ? 'Не удалось получить ответ. Повторите сохранённый запрос.'
+                : 'Не удалось сохранить запрос в браузере. Разрешите хранение данных для этого сайта.'}
+          </Alert>
+        )}
+        <Button
+          className="reservation-action"
+          disabled={reserve.isPending || (!pending && (disabled || !chosen.length))}
+          onClick={() => reserve.mutate()}
+        >
+          {reserve.isPending ? 'Бронируем…' : pending ? 'Повторить запрос' : 'Забронировать'}
+        </Button>
+        <p className="reservation-note">Бронь действует до 10 минут.</p>
+      </aside>
     </section>
   );
 }

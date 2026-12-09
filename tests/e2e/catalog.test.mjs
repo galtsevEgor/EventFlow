@@ -150,7 +150,16 @@ test(
         )
         .toBe(true);
       await visitor.screenshot({ path: 'work/e2/catalog-desktop.png', fullPage: true });
+      await visitor
+        .getByRole('navigation', { name: 'Ближайшие даты' })
+        .getByRole('link', { name: '1 июня' })
+        .click();
+      await expect(visitor.getByRole('heading', { name: 'Поиск событий' })).toBeVisible();
+      assert.equal(new URL(visitor.url()).searchParams.get('from'), '2035-06-01');
+      assert.equal(new URL(visitor.url()).searchParams.get('to'), '2035-06-01');
+      await visitor.goto(stack.origin + '/');
       await visitor.getByLabel('Название', { exact: true }).fill('концерт');
+      await visitor.locator('.catalog-filter-drawer summary').click();
       await visitor.getByLabel('Город', { exact: true }).fill('Кишинёв');
       await visitor.getByLabel('С даты').fill('2035-06-01');
       await visitor.getByLabel('По дату').fill('2035-06-01');

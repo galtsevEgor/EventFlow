@@ -42,7 +42,7 @@ export async function createRenderer(
       autoStart: false,
       sharedTicker: false,
       antialias: true,
-      background: 0xf1f5f9,
+      background: 0xeae0f4,
     });
   } catch (error) {
     dispose();

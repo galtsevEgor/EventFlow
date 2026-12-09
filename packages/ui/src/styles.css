@@ -1,20 +1,20 @@
 :root {
   --ef-font: 'Segoe UI', system-ui, sans-serif;
-  --ef-ink: #211e22;
-  --ef-muted: #635b61;
-  --ef-brand: #a63224;
-  --ef-brand-strong: #85271c;
-  --ef-brand-soft: #f8e6df;
-  --ef-accent: #ff9b7e;
-  --ef-night: #252028;
-  --ef-paper: #f6f3ef;
-  --ef-surface: #fffdfb;
-  --ef-raised: #efe9e4;
-  --ef-border: #ded6d1;
-  --ef-control-border: #a99ba0;
-  --ef-focus: #7b3c9f;
+  --ef-ink: #251734;
+  --ef-muted: #665572;
+  --ef-brand: #572897;
+  --ef-brand-strong: #431b7c;
+  --ef-brand-soft: #ebdff8;
+  --ef-accent: #f5e289;
+  --ef-night: #291944;
+  --ef-paper: #f0ebf8;
+  --ef-surface: #fffcff;
+  --ef-raised: #e5d9f2;
+  --ef-border: #d5c8e4;
+  --ef-control-border: #917ca5;
+  --ef-focus: #6532a1;
   --ef-radius: 14px;
-  --ef-shadow: 0 8px 22px #281b2510;
+  --ef-shadow: 0 8px 22px #29194413;
 }
 .ef-button {
   font: inherit;
@@ -61,6 +61,30 @@
   border-color: var(--ef-brand);
   background: var(--ef-brand-soft);
   box-shadow: inset 0 0 0 1px var(--ef-brand);
+}
+.ef-map-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px 12px;
+}
+.ef-map-modes {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  padding: 3px;
+  border: 1px solid var(--ef-border);
+  border-radius: 10px;
+  background: var(--ef-surface);
+}
+.ef-map-modes .ef-button {
+  border-color: transparent;
+  padding-inline: 12px;
+}
+.ef-map-modes .ef-button[aria-pressed='true'] {
+  background: var(--ef-brand);
+  color: white;
 }
 .ef-field {
   display: grid;
