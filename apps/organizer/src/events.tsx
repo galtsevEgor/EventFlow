@@ -80,11 +80,7 @@ export function Events({ id, role }: { id: string; role: Schemas['Role'] }) {
       <div className="section-heading">
         <div>
           <h3>Мероприятия</h3>
-          <p className="muted">
-            {canEdit
-              ? 'Сохраните идею вашего следующего события.'
-              : 'Вам доступны только назначенные мероприятия.'}
-          </p>
+          {!canEdit && <p className="muted">Вам доступны только назначенные мероприятия.</p>}
         </div>
         {canEdit && <Button onClick={() => edit('new')}>Новое мероприятие</Button>}
       </div>
@@ -108,13 +104,13 @@ export function Events({ id, role }: { id: string; role: Schemas['Role'] }) {
                 alt={`Афиша: ${event.title}`}
               />
             )}
+            <h3>{event.title}</h3>
             <EventPublication
               id={id}
               event={event}
               canEdit={canEdit}
               pendingCopy={hasPendingCopy(subject, id, event.id)}
             />
-            <h3>{event.title}</h3>
             {canEdit && event.publication?.state === 'PUBLISHED' && (
               <WaitlistSettings organizationId={id} eventId={event.id} />
             )}

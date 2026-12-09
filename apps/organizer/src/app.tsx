@@ -1,6 +1,6 @@
 import { lazy, Suspense, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { Badge, Button, Loading } from '@eventflow/ui';
+import { Button, Loading } from '@eventflow/ui';
 import { api, loadSession, queryClient, unwrap } from './api';
 import { ErrorMessage } from './feedback';
 import { Organizations } from './organizations';
@@ -50,7 +50,10 @@ export function App() {
     <main>
       <header className="topbar">
         <a className="brand" href="/">
-          EventFlow<span>Кабинет организатора</span>
+          <span className="brand-mark" aria-hidden="true" />
+          <span className="brand-wordmark">
+            EventFlow<small>Кабинет организатора</small>
+          </span>
         </a>
         <nav aria-label="Аккаунт">
           {user && (
@@ -74,20 +77,11 @@ export function App() {
         <Loading />
       ) : !user ? (
         <section className="welcome">
-          <Badge>Ваше пространство для событий</Badge>
-          {isOperatorPage ? (
-            <h1>Кабинет оператора</h1>
-          ) : (
-            <h1>
-              Соберите команду.
-              <br />
-              Создайте событие.
-            </h1>
-          )}
+          {isOperatorPage ? <h1>Кабинет оператора</h1> : <h1>Кабинет организатора</h1>}
           <p>
             {isOperatorPage
               ? 'Войдите с учётной записью поддержки.'
-              : 'Организации, участники и мероприятия — в одном кабинете.'}
+              : 'Управляйте мероприятиями, продажами и доступом команды.'}
           </p>
           <a
             className="ef-button login-link"
@@ -133,7 +127,7 @@ export function App() {
           <Organizations selected={selected} onSelect={select} />
         </>
       )}
-      <footer>EventFlow · Пространство для хороших событий</footer>
+      <footer>EventFlow</footer>
     </main>
   );
 }

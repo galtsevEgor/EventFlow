@@ -1,6 +1,5 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { Account } from '../../account';
 import { getEvent } from '../../catalog-api';
 import { formatDate } from '../../format';
 import { SalePanel } from '../../sale-panel';
@@ -49,22 +48,20 @@ export default async function EventPage({ params }: Props) {
     url: new URL(`/events/${event.id}`, origin).href,
   };
   return (
-    <main>
-      <Link className="brand" href="/">
-        EventFlow<span aria-hidden="true">↗</span>
-      </Link>
-      <Account />
+    <main className="event-page">
       <section className="event-detail">
         <Link href="/" className="back-link">
-          ← Все мероприятия
+          Все мероприятия
         </Link>
-        <p className="eyebrow">
-          {event.city} · {event.capacity} мест
-        </p>
-        <h1>{event.title}</h1>
-        <FavoriteButton id={event.id} />
-        <div className="detail-grid">
+        <div className="event-heading">
           <div>
+            <p className="eyebrow">{event.city}</p>
+            <h1>{event.title}</h1>
+          </div>
+          <FavoriteButton id={event.id} />
+        </div>
+        <div className="detail-grid">
+          <div className="event-story">
             {event.coverId && (
               <img
                 className="detail-cover"
@@ -74,10 +71,12 @@ export default async function EventPage({ params }: Props) {
                 height={700}
               />
             )}
-            <h2>О мероприятии</h2>
-            <p className="event-description">{event.description}</p>
+            <div className="event-description-block">
+              <h2>О мероприятии</h2>
+              <p className="event-description">{event.description}</p>
+            </div>
           </div>
-          <aside className="event-info" aria-label="Время, место и билеты">
+          <aside className="event-info" aria-label="Время и место">
             <h2>Когда и где</h2>
             <p>
               <time dateTime={event.startsAt}>{formatDate(event.startsAt, event.timeZone)}</time>
@@ -86,9 +85,14 @@ export default async function EventPage({ params }: Props) {
             <p>
               {event.city}, {event.address}
             </p>
-            <h2>Билеты</h2>
-            <SalePanel id={event.id} timeZone={event.timeZone} />
+            <a className="event-booking-link" href="#booking">
+              К билетам
+            </a>
           </aside>
+          <section className="event-booking" id="booking" aria-labelledby="booking-title">
+            <h2 id="booking-title">Билеты</h2>
+            <SalePanel id={event.id} timeZone={event.timeZone} />
+          </section>
         </div>
       </section>
       <Suspense
@@ -100,7 +104,6 @@ export default async function EventPage({ params }: Props) {
       >
         <SimilarEvents id={event.id} />
       </Suspense>
-      <footer>EventFlow · События, которые объединяют</footer>
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(structured).replace(/</g, '\\u003c') }}

@@ -116,7 +116,7 @@ function Details({ id }: { id: string }) {
     <article className="order-card" data-live={live ? 'true' : 'false'}>
       <p className="eyebrow">ВАШ ЗАКАЗ</p>
       <h1>{data.title}</h1>
-      <p className="sale-status" role="status">
+      <p className="order-status" data-state={data.state} role="status">
         {orderLabels[data.state]}
       </p>
       {data.state === 'HELD' && (

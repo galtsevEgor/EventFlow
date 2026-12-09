@@ -1,6 +1,8 @@
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
+import Link from 'next/link';
 import './styles.css';
+import { Account } from './account';
 import { AnalyticsCollector } from './analytics';
 
 export const metadata: Metadata = {
@@ -14,7 +16,25 @@ export default function RootLayout({ children }: { children: ReactNode }) {
     <html lang="ru">
       <body>
         <AnalyticsCollector />
-        {children}
+        <a href="#page-content" className="skip-link">
+          К содержанию
+        </a>
+        <header className="site-header">
+          <div className="site-header-inner">
+            <Link className="brand" href="/" aria-label="EventFlow, афиша">
+              <span className="brand-mark" aria-hidden="true" />
+              EventFlow
+            </Link>
+            <Account />
+          </div>
+        </header>
+        <div id="page-content" tabIndex={-1}>
+          {children}
+        </div>
+        <footer className="site-footer">
+          <span>EventFlow</span>
+          <span>Афиша и билеты</span>
+        </footer>
       </body>
     </html>
   );

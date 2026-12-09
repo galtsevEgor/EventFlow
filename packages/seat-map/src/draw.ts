@@ -20,24 +20,24 @@ function buildWorld(props: VenueMapViewProps): {
   const nodes = new Map<string, Container>();
   const background = new Graphics()
     .rect(0, 0, props.map.width, props.map.height)
-    .fill(0xf8fafc)
-    .stroke({ color: 0xcbd5e1, width: 1 });
+    .fill(0xfffdfb)
+    .stroke({ color: 0xded6d1, width: 1 });
   world.addChild(background);
   for (const feature of props.map.features) {
     const graphic = new Graphics()
       .roundRect(feature.x, feature.y, feature.width, feature.height, 5)
       .fill({
-        color: feature.kind === 'stage' ? 0x334155 : feature.kind === 'aisle' ? 0xe2e8f0 : 0xdbeafe,
+        color: feature.kind === 'stage' ? 0x252028 : feature.kind === 'aisle' ? 0xefe9e4 : 0xf0cbbf,
         alpha: feature.kind === 'sector' ? 0.35 : 1,
       })
-      .stroke({ color: 0x94a3b8, width: 1 });
+      .stroke({ color: 0xa99ba0, width: 1 });
     world.addChild(graphic);
     const label = new Text({
       text: feature.label,
       style: {
         fontFamily: 'sans-serif',
         fontSize: 14,
-        fill: feature.kind === 'stage' ? 0xffffff : 0x334155,
+        fill: feature.kind === 'stage' ? 0xffffff : 0x211e22,
         wordWrap: true,
         wordWrapWidth: Math.max(20, feature.width - 8),
       },
@@ -65,7 +65,7 @@ function buildWorld(props: VenueMapViewProps): {
       .circle(0, 0, seatRadius)
       .fill(color)
       .stroke({
-        color: selected.has(seat.seatId) ? 0x0f172a : 0xffffff,
+        color: selected.has(seat.seatId) ? 0x211e22 : 0xffffff,
         width: selected.has(seat.seatId) ? 4 : 1,
       });
     graphic.moveTo(-6, -10).lineTo(6, -10).stroke({ color: 0xffffff, width: 2 });
@@ -136,8 +136,8 @@ export function createScene(stage: Container): (state: SceneState) => void {
     if (state.box)
       scene.box
         .rect(state.box.x, state.box.y, state.box.width, state.box.height)
-        .fill({ color: 0x2563eb, alpha: 0.1 })
-        .stroke({ color: 0x2563eb, width: 1.5 / view.scale });
+        .fill({ color: 0xa63224, alpha: 0.1 })
+        .stroke({ color: 0xa63224, width: 1.5 / view.scale });
     hadBox = Boolean(state.box);
   };
 }

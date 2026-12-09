@@ -83,40 +83,44 @@ function SaleDetails({ id, timeZone }: { id: string; timeZone: string }) {
     categories.set(seat.categoryId, category);
   }
   return (
-    <div>
-      <p className={`sale-status sale-${data.state.toLowerCase()}`} role="status">
-        {labels[data.state]}
-      </p>
-      {data.state === 'SCHEDULED' && (
-        <p>
-          Начало:{' '}
-          {new Intl.DateTimeFormat('ru', {
-            dateStyle: 'long',
-            timeStyle: 'short',
-            timeZone,
-          }).format(new Date(data.salesStartsAt))}
+    <div className="sale-layout">
+      <div className="sale-summary">
+        <p className={`sale-status sale-${data.state.toLowerCase()}`} role="status">
+          {labels[data.state]}
         </p>
-      )}
-      <ul className="price-list">
-        {[...categories.entries()].map(([key, category]) => (
-          <li key={key}>
-            <span>
-              {category.name}
-              <small>{category.count} мест</small>
-            </span>
-            <strong>
-              {new Intl.NumberFormat('ru', { style: 'currency', currency: 'EUR' }).format(
-                category.price / 100,
-              )}
-            </strong>
-          </li>
-        ))}
-      </ul>
-      <SeatPicker sale={data} live={live} />
-      <EventWaitlist saleId={id} />
-      <p className="muted" data-live={live ? 'true' : 'false'}>
-        Обновляем свободные места автоматически.
-      </p>
+        {data.state === 'SCHEDULED' && (
+          <p>
+            Начало:{' '}
+            {new Intl.DateTimeFormat('ru', {
+              dateStyle: 'long',
+              timeStyle: 'short',
+              timeZone,
+            }).format(new Date(data.salesStartsAt))}
+          </p>
+        )}
+        <ul className="price-list">
+          {[...categories.entries()].map(([key, category]) => (
+            <li key={key}>
+              <span>
+                {category.name}
+                <small>{category.count} мест</small>
+              </span>
+              <strong>
+                {new Intl.NumberFormat('ru', { style: 'currency', currency: 'EUR' }).format(
+                  category.price / 100,
+                )}
+              </strong>
+            </li>
+          ))}
+        </ul>
+        <p className="muted" data-live={live ? 'true' : 'false'}>
+          Обновляем свободные места автоматически.
+        </p>
+      </div>
+      <div className="sale-controls">
+        <SeatPicker sale={data} live={live} />
+        <EventWaitlist saleId={id} />
+      </div>
     </div>
   );
 }

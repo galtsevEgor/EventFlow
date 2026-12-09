@@ -12,8 +12,8 @@
   align-items: center;
 }
 .gate-shell section {
-  background: #fff;
-  border: 1px solid #d6dfd7;
+  background: var(--ef-surface);
+  border: 1px solid var(--ef-border);
   border-radius: 1rem;
   padding: 1.25rem;
   margin: 1.25rem 0;

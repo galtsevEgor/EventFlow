@@ -25,7 +25,7 @@ function AccountControls() {
   });
   return (
     <nav className="account" aria-label="Аккаунт">
-      <a href="/organizer/">Организаторам ↗</a>
+      <a href="/organizer/">Организаторам</a>
       <div className="account-controls">
         {session.isPending ? (
           <span role="status">Загрузка…</span>
@@ -41,7 +41,9 @@ function AccountControls() {
             </Button>
           </>
         ) : (
-          <a href="/api/v1/auth/login?returnTo=%2F">Войти</a>
+          <a className="account-login" href="/api/v1/auth/login?returnTo=%2F">
+            Войти
+          </a>
         )}
       </div>
       {(session.error || logout.error) && (

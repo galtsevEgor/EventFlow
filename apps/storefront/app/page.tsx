@@ -1,4 +1,3 @@
-import { Account } from './account';
 import type { Metadata } from 'next';
 import { ApiRequestError, type Schemas } from '@eventflow/api-client';
 import { listEvents, type Search } from './catalog-api';
@@ -46,20 +45,32 @@ export default async function Home({ searchParams }: { searchParams: Promise<Sea
         : 'Каталог временно недоступен. Попробуйте обновить страницу.';
   }
   const value = (key: string) => (typeof search[key] === 'string' ? search[key] : '');
+  const hasFilters = Object.values(search).some(Boolean);
   return (
-    <main>
-      <a className="brand" href="/">
-        EventFlow<span aria-hidden="true">↗</span>
-      </a>
-      <Account />
-      <section aria-labelledby="headline">
-        <p className="eyebrow">Место для новых впечатлений</p>
-        <h1 id="headline">
-          Хорошие события
-          <br />
-          начинаются здесь.
-        </h1>
-        <p className="intro">Концерты, встречи и открытия. Выбирайте то, что близко вам.</p>
+    <main className="catalog-page">
+      {!hasFilters && (
+        <section className="catalog-hero" aria-labelledby="headline">
+          <div className="hero-copy">
+            <p className="eyebrow">Афиша EventFlow</p>
+            <h1 id="headline">
+              События <em>вживую.</em>
+            </h1>
+            <p className="intro">Выберите концерт, спектакль или встречу и забронируйте место.</p>
+            <a className="hero-action" href="#event-search">
+              Найти в афише
+            </a>
+          </div>
+        </section>
+      )}
+      <section className="catalog-browse" id="event-search" aria-labelledby="catalog-heading">
+        <div className="browse-heading">
+          {hasFilters ? (
+            <h1 id="catalog-heading">Поиск событий</h1>
+          ) : (
+            <h2 id="catalog-heading">Найти событие</h2>
+          )}
+          {hasFilters && <a href="/">Сбросить фильтры</a>}
+        </div>
         <form
           action="/"
           method="get"
@@ -160,9 +171,8 @@ export default async function Home({ searchParams }: { searchParams: Promise<Sea
             {error} <a href="/">Сбросить фильтры</a>
           </div>
         )}
-        {result && <EventList result={result} search={search} searchProof={searchProof} />}
       </section>
-      <footer>EventFlow · События, которые объединяют</footer>
+      {result && <EventList result={result} search={search} searchProof={searchProof} />}
     </main>
   );
 }

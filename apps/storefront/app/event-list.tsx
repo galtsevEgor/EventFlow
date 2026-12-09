@@ -13,9 +13,14 @@ export function EventList({
   searchProof?: string | undefined;
 }) {
   return (
-    <div id="catalog" data-search-proof={searchProof}>
+    <section
+      className="catalog-results"
+      id="catalog"
+      data-search-proof={searchProof}
+      aria-labelledby="results-title"
+    >
       <div className="results-heading">
-        <h2>Ближайшие мероприятия</h2>
+        <h2 id="results-title">Ближайшие мероприятия</h2>
         <p>Найдено: {result.total}</p>
       </div>
       {result.events.length === 0 ? (
@@ -26,17 +31,19 @@ export function EventList({
         </div>
       ) : (
         <div className="public-event-grid">
-          {result.events.map((event) => (
+          {result.events.map((event, index) => (
             <article className="public-event-card" key={event.id} data-analytics-event={event.id}>
               <Link href={`/events/${event.id}`} className="event-link">
-                {event.coverId && (
+                {event.coverId ? (
                   <img
                     src={`/api/v1/covers/${event.coverId}`}
-                    alt={`Афиша: ${event.title}`}
+                    alt=""
                     loading="lazy"
                     width={640}
                     height={400}
                   />
+                ) : (
+                  <div className={`event-poster poster-${index % 3}`} aria-hidden="true" />
                 )}
                 <div className="card-content">
                   <p className="event-city">{event.city}</p>
@@ -62,6 +69,6 @@ export function EventList({
           )}
         </nav>
       )}
-    </div>
+    </section>
   );
 }

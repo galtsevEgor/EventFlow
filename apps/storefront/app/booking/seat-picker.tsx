@@ -146,9 +146,10 @@ function Selection({
       )}
       <p className="muted">Выберите от 1 до 6 мест. Бронь действует до 10 минут.</p>
       <SaleSeats sale={sale} selectedIds={chosenIds} disabled={disabled} onSelect={select} />
-      <p aria-live="polite">
-        Выбрано: {chosen.length} · {money(chosen.reduce((sum, seat) => sum + seat.priceMinor, 0))}
-      </p>
+      <div className="selection-summary" aria-live="polite">
+        <span>Выбрано: {chosen.length}</span>
+        <strong>{money(chosen.reduce((sum, seat) => sum + seat.priceMinor, 0))}</strong>
+      </div>
       {pending && (
         <Alert>
           Сохранили запрос. Повторите его, чтобы узнать результат; новая бронь не создастся.
@@ -164,6 +165,7 @@ function Selection({
         </Alert>
       )}
       <Button
+        className="reservation-action"
         disabled={reserve.isPending || (!pending && (disabled || !chosen.length))}
         onClick={() => reserve.mutate()}
       >

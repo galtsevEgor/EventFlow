@@ -81,6 +81,7 @@ export function VenueMapView(props: VenueMapViewProps) {
       <div style={toolbarStyle}>
         <button
           type="button"
+          className="ef-button ef-button--secondary"
           aria-label="Увеличить план"
           disabled={fallback || !ready || showList}
           onClick={() => renderer.current?.zoom(1.25)}
@@ -89,6 +90,7 @@ export function VenueMapView(props: VenueMapViewProps) {
         </button>
         <button
           type="button"
+          className="ef-button ef-button--secondary"
           aria-label="Уменьшить план"
           disabled={fallback || !ready || showList}
           onClick={() => renderer.current?.zoom(0.8)}
@@ -97,6 +99,7 @@ export function VenueMapView(props: VenueMapViewProps) {
         </button>
         <button
           type="button"
+          className="ef-button ef-button--secondary"
           disabled={fallback || !ready || showList}
           onClick={() => renderer.current?.fit()}
         >
@@ -104,6 +107,7 @@ export function VenueMapView(props: VenueMapViewProps) {
         </button>
         <button
           type="button"
+          className="ef-button ef-button--secondary"
           aria-pressed={listVisible}
           disabled={fallback}
           onClick={() => setShowList((value) => !value)}
@@ -117,12 +121,12 @@ export function VenueMapView(props: VenueMapViewProps) {
         ref={host}
         aria-label="План зала. Для выбора с клавиатуры откройте список мест."
         style={{
-          height: 'clamp(280px,55vh,580px)',
+          height: 'var(--ef-venue-map-height, clamp(280px, 55vh, 580px))',
           width: '100%',
           display: listVisible ? 'none' : 'block',
           touchAction: 'none',
           overflow: 'hidden',
-          border: '1px solid #cbd5e1',
+          border: '1px solid var(--ef-border, #ded6d1)',
           borderRadius: 8,
           marginTop: 8,
         }}
@@ -130,7 +134,7 @@ export function VenueMapView(props: VenueMapViewProps) {
       {!listVisible && (
         <p style={{ minHeight: '1.5em', fontSize: 14, margin: '6px 0' }}>
           {tooltip ||
-            'Нажмите на место для выбора. Колесо или два пальца — масштаб; перетаскивание — перемещение.'}
+            'Нажмите на место, чтобы выбрать его. Масштаб меняется колесом мыши или жестом двумя пальцами.'}
         </p>
       )}
       {listVisible && (
@@ -146,6 +150,7 @@ export function VenueMapView(props: VenueMapViewProps) {
               <button
                 key={seat.seatId}
                 type="button"
+                className="ef-button ef-button--secondary ef-seat-choice"
                 aria-pressed={props.selectedIds.includes(seat.seatId)}
                 disabled={!canSelect(seat, props)}
                 onClick={(event) =>
@@ -154,14 +159,6 @@ export function VenueMapView(props: VenueMapViewProps) {
                     props.edit ? event.shiftKey || event.ctrlKey || event.metaKey : true,
                   )
                 }
-                style={{
-                  textAlign: 'left',
-                  padding: 10,
-                  borderRadius: 6,
-                  border: props.selectedIds.includes(seat.seatId)
-                    ? '3px solid #0f172a'
-                    : '1px solid #94a3b8',
-                }}
               >
                 {describeSeat(seat, props.currency)}
               </button>
@@ -170,6 +167,7 @@ export function VenueMapView(props: VenueMapViewProps) {
           <nav aria-label="Страницы мест" style={{ ...toolbarStyle, marginTop: 12 }}>
             <button
               type="button"
+              className="ef-button ef-button--secondary"
               disabled={currentPage === 0}
               onClick={() => setPage(currentPage - 1)}
             >
@@ -180,6 +178,7 @@ export function VenueMapView(props: VenueMapViewProps) {
             </span>
             <button
               type="button"
+              className="ef-button ef-button--secondary"
               disabled={currentPage + 1 >= pageCount}
               onClick={() => setPage(currentPage + 1)}
             >
