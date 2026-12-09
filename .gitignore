@@ -28,6 +28,8 @@ GEMINI.*
 *.key
 
 # Application/tool output
+apps/storefront/public/organizer/
+.vercel/
 node_modules/
 .next/
 dist/

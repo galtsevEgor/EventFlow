@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useId, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { MapPin } from 'lucide-react';
 import type { Schemas } from '@eventflow/api-client';
 
 const SUGGESTIONS_DEBOUNCE_MS = 220;
@@ -13,8 +14,25 @@ export function SearchBox({ initialValue }: { initialValue: string }) {
   const [active, setActive] = useState(-1),
     [open, setOpen] = useState(false);
   const dismissed = useRef(true),
+    inputRef = useRef<HTMLInputElement>(null),
     id = useId(),
     router = useRouter();
+
+  useEffect(() => {
+    function onGlobalKey(event: KeyboardEvent) {
+      if (
+        (event.key.toLowerCase() === 'k' && (event.metaKey || event.ctrlKey)) ||
+        (event.key === '/' &&
+          !(event.target instanceof HTMLElement && event.target.closest('input,select,textarea')))
+      ) {
+        event.preventDefault();
+        inputRef.current?.focus();
+      }
+    }
+    window.addEventListener('keydown', onGlobalKey);
+    return () => window.removeEventListener('keydown', onGlobalKey);
+  }, []);
+
   useEffect(() => {
     const controller = new AbortController();
     let current = true;
@@ -62,6 +80,7 @@ export function SearchBox({ initialValue }: { initialValue: string }) {
         Название или описание
       </label>
       <input
+        ref={inputRef}
         id={id}
         name="q"
         type="search"
@@ -110,6 +129,11 @@ export function SearchBox({ initialValue }: { initialValue: string }) {
           }
         }}
       />
+      {!query && (
+        <kbd className="search-kbd" aria-hidden="true">
+          ⌘K
+        </kbd>
+      )}
       {open && (
         <ul
           id={id + '-options'}
@@ -127,7 +151,10 @@ export function SearchBox({ initialValue }: { initialValue: string }) {
               onClick={() => choose(suggestion)}
             >
               <span>{suggestion.title}</span>
-              <small>{suggestion.city}</small>
+              <small>
+                <MapPin size={12} strokeWidth={2} aria-hidden="true" />
+                {suggestion.city}
+              </small>
             </li>
           ))}
         </ul>

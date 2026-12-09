@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
+import { List, Map as MapIcon, Maximize2, Minus, Plus } from 'lucide-react';
 import { attachAsync } from './lifecycle.js';
 import { canSelect, categoryColor, describeSeat } from './presentation.js';
 import type { MapRenderer } from './renderer.js';
@@ -87,6 +88,7 @@ export function VenueMapView(props: VenueMapViewProps) {
             disabled={fallback}
             onClick={() => setShowList(false)}
           >
+            <MapIcon size={15} strokeWidth={1.9} aria-hidden="true" />
             План зала
           </button>
           <button
@@ -95,6 +97,7 @@ export function VenueMapView(props: VenueMapViewProps) {
             aria-pressed={listVisible}
             onClick={() => setShowList(true)}
           >
+            <List size={15} strokeWidth={1.9} aria-hidden="true" />
             Список мест
           </button>
         </div>
@@ -106,7 +109,7 @@ export function VenueMapView(props: VenueMapViewProps) {
             disabled={fallback || !ready || showList}
             onClick={() => renderer.current?.zoom(1.25)}
           >
-            +
+            <Plus size={15} strokeWidth={2} aria-hidden="true" />
           </button>
           <button
             type="button"
@@ -115,7 +118,7 @@ export function VenueMapView(props: VenueMapViewProps) {
             disabled={fallback || !ready || showList}
             onClick={() => renderer.current?.zoom(0.8)}
           >
-            −
+            <Minus size={15} strokeWidth={2} aria-hidden="true" />
           </button>
           <button
             type="button"
@@ -123,6 +126,7 @@ export function VenueMapView(props: VenueMapViewProps) {
             disabled={fallback || !ready || showList}
             onClick={() => renderer.current?.fit()}
           >
+            <Maximize2 size={14} strokeWidth={1.9} aria-hidden="true" />
             Показать весь зал
           </button>
         </div>
@@ -131,6 +135,7 @@ export function VenueMapView(props: VenueMapViewProps) {
       {!fallback && !ready && <p role="status">Загрузка плана…</p>}
       <div
         ref={host}
+        className="venue-map-canvas"
         aria-label="План зала. Для выбора с клавиатуры откройте список мест."
         style={{
           height: 'var(--ef-venue-map-height, clamp(280px, 55vh, 580px))',
@@ -138,9 +143,10 @@ export function VenueMapView(props: VenueMapViewProps) {
           display: listVisible ? 'none' : 'block',
           touchAction: 'none',
           overflow: 'hidden',
-          border: '1px solid var(--ef-border, #ded6d1)',
-          borderRadius: 8,
-          marginTop: 8,
+          background: '#08080e',
+          border: '1px solid var(--ef-border, rgba(255, 255, 255, 0.1))',
+          borderRadius: 12,
+          marginTop: 10,
         }}
       />
       {!listVisible && (
@@ -205,32 +211,79 @@ export function VenueMapView(props: VenueMapViewProps) {
         aria-label="Легенда плана"
         style={{
           display: 'flex',
-          gap: 16,
+          gap: '8px 14px',
           flexWrap: 'wrap',
           listStyle: 'none',
           padding: 0,
-          fontSize: 14,
+          margin: '12px 0 0',
+          fontSize: 13,
+          color: 'var(--ef-muted, #a19bb0)',
         }}
       >
         {categories.map((category) => (
-          <li key={category.id}>
+          <li
+            key={category.id}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 6,
+            }}
+          >
             <span
               aria-hidden="true"
               style={{
                 display: 'inline-block',
-                width: 12,
-                height: 12,
-                borderRadius: '50%',
-                marginRight: 5,
+                width: 10,
+                height: 10,
+                borderRadius: 3,
                 background: `#${categoryColor(category.id).toString(16).padStart(6, '0')}`,
               }}
             />
             {category.name}
           </li>
         ))}
-        <li>◌ Выбрано (обводка)</li>
-        <li>● Забронировано (жёлтое)</li>
-        <li>× Продано / недоступно</li>
+        <li style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+          <span
+            aria-hidden="true"
+            style={{
+              display: 'inline-block',
+              width: 10,
+              height: 10,
+              borderRadius: 3,
+              border: '2px solid #fff6e5',
+              background: 'rgba(245, 166, 35, 0.35)',
+            }}
+          />
+          Выбрано
+        </li>
+        <li style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+          <span
+            aria-hidden="true"
+            style={{
+              display: 'inline-block',
+              width: 10,
+              height: 10,
+              borderRadius: 3,
+              background: '#92400e',
+              border: '1px solid #f59e0b',
+            }}
+          />
+          Забронировано
+        </li>
+        <li style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+          <span
+            aria-hidden="true"
+            style={{
+              display: 'inline-block',
+              width: 10,
+              height: 10,
+              borderRadius: 3,
+              background: '#1b1b27',
+              border: '1px solid #313144',
+            }}
+          />
+          Продано / недоступно
+        </li>
       </ul>
     </section>
   );

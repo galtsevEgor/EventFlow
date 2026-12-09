@@ -117,6 +117,12 @@ export function bindInteractions(host: HTMLElement, control: Control): () => voi
     const id = hitSeat(state.props.map, screenToWorld(point, state.view));
     const seat = state.props.seats.find((s) => s.seatId === id);
     control.hover(seat ? describeSeat(seat, state.props.currency) : '');
+    const nextHover = seat && canSelect(seat, state.props) ? seat.seatId : undefined;
+    if (state.hoveredId !== nextHover) {
+      if (nextHover) state.hoveredId = nextHover;
+      else delete state.hoveredId;
+      control.draw();
+    }
   };
   const up = (event: PointerEvent) => {
     const state = control.get(),
@@ -155,7 +161,14 @@ export function bindInteractions(host: HTMLElement, control: Control): () => voi
     );
     control.draw();
   };
-  const leave = () => control.hover('');
+  const leave = () => {
+    control.hover('');
+    const state = control.get();
+    if (state.hoveredId !== undefined) {
+      delete state.hoveredId;
+      control.draw();
+    }
+  };
   host.addEventListener('pointerdown', down);
   host.addEventListener('pointermove', move);
   host.addEventListener('pointerup', up);

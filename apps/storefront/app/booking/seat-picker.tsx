@@ -1,6 +1,8 @@
 'use client';
 import { useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { Ticket, X } from 'lucide-react';
 import {
   ApiRequestError,
   liveQueryPollInterval,
@@ -8,6 +10,7 @@ import {
   type Schemas,
 } from '@eventflow/api-client';
 import { Alert, Button } from '@eventflow/ui';
+import { RollingNumber } from '@eventflow/ui/motion';
 import { formatPrice } from '../format';
 import { SignIn, useBuyer } from './client';
 import { SaleSeats } from './sale-seats';
@@ -75,6 +78,7 @@ function Selection({
   live: boolean;
 }) {
   const cache = useQueryClient();
+  const reduced = useReducedMotion();
   const storageKey = `eventflow:reservation:${buyer}:${sale.id}`;
   const ticket = useRef<HTMLElement>(null);
   const [pending, setPending] = useState(() => restore(storageKey));
@@ -156,36 +160,50 @@ function Selection({
         <SaleSeats sale={sale} selectedIds={chosenIds} disabled={disabled} onSelect={select} />
       </div>
       <aside className="reservation-ticket" aria-label="Ваш билет" tabIndex={-1} ref={ticket}>
-        <h3>Ваш билет</h3>
+        <div className="reservation-ticket-head">
+          <Ticket size={18} strokeWidth={2} aria-hidden="true" />
+          <h3>Ваш билет</h3>
+        </div>
         {chosen.length > 0 ? (
           <ul className="picked-seats">
-            {chosen.map((seat) => (
-              <li key={seat.seatId}>
-                <span>
-                  Ряд {seat.row}, место {seat.number}
-                </span>
-                <strong>{formatPrice(seat.priceMinor)}</strong>
-                <button
-                  type="button"
-                  className="picked-seat-remove"
-                  aria-label={`Убрать место ${seat.number}, ряд ${seat.row}`}
-                  disabled={disabled}
-                  onClick={() => {
-                    select(seat.seatId);
-                    ticket.current?.focus({ preventScroll: true });
-                  }}
+            <AnimatePresence initial={false}>
+              {chosen.map((seat) => (
+                <motion.li
+                  key={seat.seatId}
+                  initial={reduced ? false : { opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  {...(reduced ? {} : { exit: { opacity: 0, x: 10 } })}
+                  transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
                 >
-                  <span aria-hidden="true">×</span>
-                </button>
-              </li>
-            ))}
+                  <span className="picked-seat-meta">
+                    Ряд {seat.row}, место {seat.number}
+                    <small>{seat.categoryName}</small>
+                  </span>
+                  <strong>{formatPrice(seat.priceMinor)}</strong>
+                  <button
+                    type="button"
+                    className="picked-seat-remove"
+                    aria-label={`Убрать место ${seat.number}, ряд ${seat.row}`}
+                    disabled={disabled}
+                    onClick={() => {
+                      select(seat.seatId);
+                      ticket.current?.focus({ preventScroll: true });
+                    }}
+                  >
+                    <X size={15} strokeWidth={2.2} aria-hidden="true" />
+                  </button>
+                </motion.li>
+              ))}
+            </AnimatePresence>
           </ul>
         ) : (
           <p className="reservation-empty">Выберите до 6 мест на схеме или в списке.</p>
         )}
         <p className="selection-summary" aria-live="polite">
           <span>Выбрано: {chosen.length} · Итого</span>
-          <strong>{formatPrice(total)}</strong>
+          <strong>
+            <RollingNumber value={formatPrice(total)} />
+          </strong>
         </p>
         {pending && (
           <Alert>

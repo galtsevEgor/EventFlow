@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { CalendarDays } from 'lucide-react';
 import type { Schemas } from '@eventflow/api-client';
 import { pageLink } from './catalog-api';
 
@@ -15,7 +16,10 @@ export function AgendaDates({ events }: { events: Event[] }) {
   if (!dates.length) return null;
   return (
     <nav className="agenda-dates" aria-labelledby="agenda-dates-heading">
-      <h2 id="agenda-dates-heading">Ближайшие даты</h2>
+      <h2 id="agenda-dates-heading">
+        <CalendarDays size={16} strokeWidth={2} aria-hidden="true" />
+        Ближайшие даты
+      </h2>
       <ul>
         {dates.map((date) => (
           <li key={date}>

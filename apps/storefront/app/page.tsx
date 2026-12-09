@@ -1,7 +1,9 @@
 import type { Metadata } from 'next';
+import { Search, SlidersHorizontal } from 'lucide-react';
 import { ApiRequestError, type Schemas } from '@eventflow/api-client';
 import { AgendaDates } from './agenda';
-import { listEvents, type Search } from './catalog-api';
+import { listEvents, type Search as SearchQuery } from './catalog-api';
+import { HeroHeadline } from './components/hero-reveal';
 import { EventList } from './event-list';
 import { FeaturedEvents } from './featured-events';
 import { searchEvents, SearchInputError } from './search-api';
@@ -11,7 +13,7 @@ export const dynamic = 'force-dynamic';
 export async function generateMetadata({
   searchParams,
 }: {
-  searchParams: Promise<Search>;
+  searchParams: Promise<SearchQuery>;
 }): Promise<Metadata> {
   const search = await searchParams;
   return {
@@ -23,9 +25,12 @@ export async function generateMetadata({
   };
 }
 
-export default async function Home({ searchParams }: { searchParams: Promise<Search> }) {
+export default async function Home({ searchParams }: { searchParams: Promise<SearchQuery> }) {
   const search = await searchParams;
-  const enhanced = process.env.SEARCH_ENABLED === 'true';
+  const enhanced =
+    process.env.SEARCH_ENABLED === 'true' ||
+    process.env.EVENTFLOW_DEMO_MODE === 'true' ||
+    process.env.VERCEL === '1';
   let result: Schemas['PublicEventPage'] | undefined;
   let searchProof: string | undefined;
   let facets: Schemas['SearchPage']['facets'] | undefined;
@@ -48,14 +53,16 @@ export default async function Home({ searchParams }: { searchParams: Promise<Sea
   }
   const hasFilters = Object.values(search).some(Boolean);
   const filters = <CatalogFilters search={search} enhanced={enhanced} facets={facets} />;
-  const featured = result?.events.slice(0, 3) ?? [];
+  const featured = result?.events.slice(0, 4) ?? [];
   return (
     <main className="catalog-page">
       {hasFilters ? (
         <section className="catalog-browse" aria-labelledby="catalog-heading">
           <div className="browse-heading">
             <h1 id="catalog-heading">Поиск событий</h1>
-            <a href="/">Сбросить фильтры</a>
+            <a className="reset-filters-link" href="/">
+              Сбросить фильтры
+            </a>
           </div>
           {filters}
         </section>
@@ -65,11 +72,13 @@ export default async function Home({ searchParams }: { searchParams: Promise<Sea
           aria-labelledby="headline"
         >
           <div className="hero-copy">
-            <h1 id="headline">
+            <HeroHeadline id="headline">
               Планы <br />
               на вечер
-            </h1>
-            <p className="intro">Концерты, кино и театр в вашем городе.</p>
+            </HeroHeadline>
+            <p className="intro">
+              Концерты, плёночное кино и камерный театр с выбором мест в зале.
+            </p>
             {filters}
             {result && <AgendaDates events={result.events} />}
           </div>
@@ -96,7 +105,7 @@ function CatalogFilters({
   enhanced,
   facets,
 }: {
-  search: Search;
+  search: SearchQuery;
   enhanced: boolean;
   facets: Schemas['SearchPage']['facets'] | undefined;
 }) {
@@ -108,7 +117,7 @@ function CatalogFilters({
   return (
     <form action="/" method="get" className="catalog-filters" aria-label="Фильтры мероприятий">
       <div className="search-ticket">
-        <span className="search-mark" aria-hidden="true" />
+        <Search size={18} strokeWidth={2} className="search-icon" aria-hidden="true" />
         {enhanced ? (
           <SearchBox initialValue={value('q')} key={value('q')} />
         ) : (
@@ -129,7 +138,10 @@ function CatalogFilters({
       </div>
       {value('pageSize') && <input type="hidden" name="pageSize" value={value('pageSize')} />}
       <details className="catalog-filter-drawer" open={showFilters}>
-        <summary>Фильтры{filterCount > 0 && <span>{filterCount}</span>}</summary>
+        <summary>
+          <SlidersHorizontal size={15} strokeWidth={2} aria-hidden="true" />
+          Фильтры{filterCount > 0 && <span>{filterCount}</span>}
+        </summary>
         <div className="catalog-filter-fields">
           <label>
             Город

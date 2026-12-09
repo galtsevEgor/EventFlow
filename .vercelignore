@@ -1,0 +1,7 @@
+work/
+docs/
+playwright-report/
+test-results/
+apps/storefront/public/organizer/
+*.log
+.git/

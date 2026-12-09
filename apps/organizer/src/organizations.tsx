@@ -3,6 +3,8 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
+import { motion } from 'motion/react';
+import { Activity, BarChart3, Calendar, Pencil, Plus, Receipt, Users } from 'lucide-react';
 import { Badge, Button, Dialog, EmptyState, Field, Loading } from '@eventflow/ui';
 import { api, queryClient, roles, unwrap } from './api';
 import { ErrorMessage } from './feedback';
@@ -52,6 +54,7 @@ export function Organizations({
             setOpen(true);
           }}
         >
+          <Plus size={16} strokeWidth={2.2} aria-hidden="true" />
           Создать организацию
         </Button>
       </div>
@@ -101,15 +104,15 @@ export function Organizations({
   );
 }
 
+type StudioTab = 'events' | 'team' | 'statistics' | 'orders' | 'analytics';
+
 function Organization({ id }: { id: string }) {
   const org = useQuery({
     queryKey: ['organization', id],
     queryFn: async () =>
       unwrap(await api.client.GET('/api/v1/organizations/{id}', { params: { path: { id } } })),
   });
-  const [tab, setTab] = useState<'events' | 'team' | 'statistics' | 'orders' | 'analytics'>(
-    'events',
-  );
+  const [tab, setTab] = useState<StudioTab>('events');
   const [editing, setEditing] = useState(false);
   const form = useForm({ resolver: zodResolver(input), defaultValues: { name: '' } });
   const rename = useMutation({
@@ -124,10 +127,28 @@ function Organization({ id }: { id: string }) {
   });
   if (org.isPending) return <Loading />;
   if (org.error || !org.data) return <ErrorMessage error={org.error} />;
+  const navItems: Array<{ id: StudioTab; label: string; icon: typeof Calendar; visible: boolean }> =
+    [
+      { id: 'events', label: 'Мероприятия', icon: Calendar, visible: true },
+      { id: 'orders', label: 'Заказы', icon: Receipt, visible: org.data.role !== 'STAFF' },
+      {
+        id: 'statistics',
+        label: 'Статистика',
+        icon: BarChart3,
+        visible: org.data.role !== 'STAFF',
+      },
+      {
+        id: 'analytics',
+        label: 'Аналитика продукта',
+        icon: Activity,
+        visible: org.data.role !== 'STAFF',
+      },
+      { id: 'team', label: 'Команда', icon: Users, visible: org.data.role === 'OWNER' },
+    ];
   return (
     <section className="panel organization-panel">
       <div className="section-heading organization-heading">
-        <div>
+        <div className="organization-title-group">
           <h2>{org.data.name}</h2>
           <Badge>{roles[org.data.role]}</Badge>
         </div>
@@ -140,55 +161,41 @@ function Organization({ id }: { id: string }) {
               setEditing(true);
             }}
           >
+            <Pencil size={14} strokeWidth={2} aria-hidden="true" />
             Переименовать
           </Button>
         )}
       </div>
       <div className="organization-layout">
         <nav className="section-tabs" aria-label="Разделы организации">
-          <Button
-            variant="secondary"
-            aria-pressed={tab === 'events'}
-            onClick={() => setTab('events')}
-          >
-            Мероприятия
-          </Button>
-          {org.data.role !== 'STAFF' && (
-            <Button
-              variant="secondary"
-              aria-pressed={tab === 'orders'}
-              onClick={() => setTab('orders')}
-            >
-              Заказы
-            </Button>
-          )}
-          {org.data.role !== 'STAFF' && (
-            <Button
-              variant="secondary"
-              aria-pressed={tab === 'statistics'}
-              onClick={() => setTab('statistics')}
-            >
-              Статистика
-            </Button>
-          )}
-          {org.data.role !== 'STAFF' && (
-            <Button
-              variant="secondary"
-              aria-pressed={tab === 'analytics'}
-              onClick={() => setTab('analytics')}
-            >
-              Аналитика продукта
-            </Button>
-          )}
-          {org.data.role === 'OWNER' && (
-            <Button
-              variant="secondary"
-              aria-pressed={tab === 'team'}
-              onClick={() => setTab('team')}
-            >
-              Команда
-            </Button>
-          )}
+          {navItems
+            .filter((item) => item.visible)
+            .map((item) => {
+              const Icon = item.icon;
+              const active = tab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  className="studio-tab"
+                  aria-pressed={active}
+                  onClick={() => setTab(item.id)}
+                >
+                  {active && (
+                    <motion.span
+                      layoutId={`studio-tab-pill-${id}`}
+                      className="studio-tab-pill"
+                      transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                      aria-hidden="true"
+                    />
+                  )}
+                  <span className="studio-tab-content">
+                    <Icon size={16} strokeWidth={1.9} aria-hidden="true" />
+                    {item.label}
+                  </span>
+                </button>
+              );
+            })}
         </nav>
         <div className="organization-content">
           {tab === 'analytics' && org.data.role !== 'STAFF' ? (

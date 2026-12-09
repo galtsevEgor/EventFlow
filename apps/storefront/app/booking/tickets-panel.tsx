@@ -2,6 +2,7 @@
 
 import { useId, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { Copy, KeyRound, QrCode } from 'lucide-react';
 import {
   LIVE_QUERY_RECHECK_INTERVAL_MS,
   unwrap,
@@ -60,6 +61,7 @@ function ManualCode({
       <p>Покажите код сотруднику, если QR не считывается.</p>
       <code>{code.data}</code>
       <Button variant="secondary" onClick={() => void copy(code.data)}>
+        <Copy size={14} strokeWidth={2} aria-hidden="true" />
         Скопировать код
       </Button>
       <p role="status">{feedback}</p>
@@ -93,6 +95,7 @@ function Ticket({
         aria-label={`${showQr ? 'Скрыть QR' : 'Показать QR'}: ${seat}`}
         onClick={() => setShowQr(!showQr)}
       >
+        <QrCode size={15} strokeWidth={2} aria-hidden="true" />
         {showQr ? 'Скрыть QR' : 'Показать QR'}
       </Button>
       {showQr &&
@@ -101,14 +104,16 @@ function Ticket({
             QR не загрузился. <Button onClick={() => setImageFailed(false)}>Повторить</Button>
           </Alert>
         ) : (
-          <img
-            className="buyer-ticket-qr"
-            src={`/api/v1/orders/${orderId}/tickets/${ticket.id}/qr`}
-            alt={`QR для входа. ${seat}`}
-            width={240}
-            height={240}
-            onError={() => setImageFailed(true)}
-          />
+          <div className="buyer-ticket-qr-frame">
+            <img
+              className="buyer-ticket-qr"
+              src={`/api/v1/orders/${orderId}/tickets/${ticket.id}/qr`}
+              alt={`QR для входа. ${seat}`}
+              width={240}
+              height={240}
+              onError={() => setImageFailed(true)}
+            />
+          </div>
         ))}
       <Button
         variant="secondary"
@@ -116,6 +121,7 @@ function Ticket({
         aria-label={`${showCode ? 'Скрыть код' : 'Показать код для ручного ввода'}: ${seat}`}
         onClick={() => setShowCode(!showCode)}
       >
+        <KeyRound size={15} strokeWidth={2} aria-hidden="true" />
         {showCode ? 'Скрыть код' : 'Показать код для ручного ввода'}
       </Button>
       {showCode && <ManualCode api={api} buyer={buyer} orderId={orderId} ticketId={ticket.id} />}

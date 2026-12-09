@@ -25,6 +25,8 @@
     "dexie-react-hooks": "4.4.0",
     "jsqr": "1.4.0",
     "lib0": "0.2.119",
+    "lucide-react": "1.89.0",
+    "motion": "15.0.2",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "react-hook-form": "7.91.0",

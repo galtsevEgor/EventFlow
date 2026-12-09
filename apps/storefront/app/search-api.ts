@@ -1,5 +1,8 @@
+import { cookies } from 'next/headers';
 import { createApiClient, unwrap } from '@eventflow/api-client';
 import type { Search } from './catalog-api';
+import { isDemoMode } from './demo/data';
+import { DEMO_COOKIE_NAME, parseDemoStateCookie, queryDemoSearch } from './demo/store';
 
 const SEARCH_REQUEST_TIMEOUT_MS = 6_000;
 
@@ -18,12 +21,21 @@ export async function searchEvents(search: Search) {
   for (const key of keys)
     if (Array.isArray(search[key])) throw new SearchInputError('Укажите каждый фильтр один раз.');
   const text = (key: string) => (typeof search[key] === 'string' ? search[key] : '');
-  const { client } = createApiClient(process.env.BFF_URL ?? 'http://127.0.0.1:4000');
   const sort = text('sort') || (text('q') ? 'relevance' : 'date');
   const minPriceMinor = priceMinor(search.minPrice),
     maxPriceMinor = priceMinor(search.maxPrice);
   if (!['relevance', 'date', 'price_asc', 'price_desc'].includes(sort))
     throw new SearchInputError('Выберите порядок сортировки из списка.');
+  if (isDemoMode()) {
+    let rawCookie: string | undefined;
+    try {
+      rawCookie = (await cookies()).get(DEMO_COOKIE_NAME)?.value;
+    } catch {
+      rawCookie = undefined;
+    }
+    return queryDemoSearch(search, parseDemoStateCookie(rawCookie));
+  }
+  const { client } = createApiClient(process.env.BFF_URL ?? 'http://127.0.0.1:4000');
   return unwrap(
     await client.GET('/api/v1/search/events', {
       cache: 'no-store',

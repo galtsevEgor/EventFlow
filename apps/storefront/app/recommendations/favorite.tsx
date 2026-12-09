@@ -1,5 +1,6 @@
 'use client';
 import { useMutation, useQuery } from '@tanstack/react-query';
+import { Heart } from 'lucide-react';
 import { unwrap } from '@eventflow/api-client';
 import { recommendationProfileSchema } from '@eventflow/event-contracts';
 import { Alert, Button } from '@eventflow/ui';
@@ -38,6 +39,12 @@ function Favorite({ id, actor }: { id: string; actor: string }) {
         disabled={!profile.data || mutation.isPending || profile.isFetching}
         onClick={() => mutation.mutate()}
       >
+        <Heart
+          size={15}
+          strokeWidth={2}
+          fill={saved ? 'currentColor' : 'none'}
+          aria-hidden="true"
+        />
         {saved ? 'Убрать из избранного' : 'В избранное'}
       </Button>
       {profile.isError && (

@@ -1,6 +1,14 @@
 import { cache } from 'react';
+import { cookies } from 'next/headers';
 import { notFound } from 'next/navigation';
 import { createApiClient, unwrap } from '@eventflow/api-client';
+import { isDemoMode } from './demo/data';
+import {
+  DEMO_COOKIE_NAME,
+  getDemoEventById,
+  parseDemoStateCookie,
+  queryDemoPublicEventPage,
+} from './demo/store';
 
 const CATALOG_REQUEST_TIMEOUT_MS = 5_000;
 
@@ -20,9 +28,20 @@ function client() {
   return createApiClient(process.env.BFF_URL ?? process.env.CATALOG_URL ?? 'http://127.0.0.1:4000')
     .client;
 }
+async function readServerDemoState() {
+  try {
+    const store = await cookies();
+    return parseDemoStateCookie(store.get(DEMO_COOKIE_NAME)?.value);
+  } catch {
+    return parseDemoStateCookie(undefined);
+  }
+}
 export async function listEvents(search: Search) {
   for (const key of filterKeys)
     if (Array.isArray(search[key])) throw new Error('Укажите каждое значение фильтра один раз.');
+  if (isDemoMode()) {
+    return queryDemoPublicEventPage(search, await readServerDemoState());
+  }
   const text = (key: string) => (typeof search[key] === 'string' ? search[key] : '');
   return unwrap(
     await client().GET('/api/v1/events', {
@@ -43,6 +62,11 @@ export async function listEvents(search: Search) {
 }
 export const getEvent = cache(async (id: string) => {
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
+  if (isDemoMode()) {
+    const found = getDemoEventById(id, await readServerDemoState());
+    if (!found) notFound();
+    return found;
+  }
   const result = await client().GET('/api/v1/events/{id}', {
     params: { path: { id } },
     cache: 'no-store',

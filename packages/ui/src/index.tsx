@@ -118,7 +118,9 @@ export function Dialog({
           <DialogPrimitive.Description>{description}</DialogPrimitive.Description>
           {children}
           <DialogPrimitive.Close asChild>
-            <Button variant="secondary">Закрыть</Button>
+            <Button variant="secondary" className="ef-dialog-close">
+              Закрыть
+            </Button>
           </DialogPrimitive.Close>
         </DialogPrimitive.Content>
       </DialogPrimitive.Portal>

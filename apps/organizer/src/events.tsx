@@ -3,6 +3,15 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
+import {
+  FileEdit,
+  Image as ImageIcon,
+  ImageOff,
+  Pencil,
+  Plus,
+  ScanLine,
+  Sliders,
+} from 'lucide-react';
 import { Button, Dialog, EmptyState, Field, Loading } from '@eventflow/ui';
 import { api, queryClient, unwrap, type Schemas } from './api';
 import { ErrorMessage } from './feedback';
@@ -61,6 +70,9 @@ export function Events({ id, role }: { id: string; role: Schemas['Role'] }) {
     form.reset(draft === 'new' ? { title: '', description: '' } : draft);
     setEditing(draft);
   }
+  const allEvents = events.data?.events ?? [];
+  const publishedCount = allEvents.filter((item) => item.publication?.state === 'PUBLISHED').length;
+  const draftCount = allEvents.length - publishedCount;
   return (
     <>
       <div className="section-heading">
@@ -68,8 +80,29 @@ export function Events({ id, role }: { id: string; role: Schemas['Role'] }) {
           <h3>Мероприятия</h3>
           {!canEdit && <p className="muted">Вам доступны только назначенные мероприятия.</p>}
         </div>
-        {canEdit && <Button onClick={() => edit('new')}>Новое мероприятие</Button>}
+        {canEdit && (
+          <Button onClick={() => edit('new')}>
+            <Plus size={15} strokeWidth={2.2} aria-hidden="true" />
+            Новое мероприятие
+          </Button>
+        )}
       </div>
+      {allEvents.length > 0 && (
+        <dl className="studio-kpis" aria-label="Сводка мероприятий">
+          <div>
+            <dt>Всего</dt>
+            <dd>{allEvents.length}</dd>
+          </div>
+          <div>
+            <dt>Опубликовано</dt>
+            <dd>{publishedCount}</dd>
+          </div>
+          <div>
+            <dt>Черновики</dt>
+            <dd>{draftCount}</dd>
+          </div>
+        </dl>
+      )}
       <ErrorMessage error={events.error} />
       {events.isPending && <Loading />}
       {events.data?.events.length === 0 && (
@@ -85,12 +118,15 @@ export function Events({ id, role }: { id: string; role: Schemas['Role'] }) {
             {event.coverId ? (
               <img
                 className="cover-preview"
-                loading="lazy"
+                loading="eager"
                 src={`/api/v1/organizations/${id}/events/${event.id}/cover?v=${event.coverId}`}
                 alt={`Афиша: ${event.title}`}
               />
             ) : (
-              <div className="event-cover-empty">Без афиши</div>
+              <div className="event-cover-empty">
+                <ImageOff size={18} strokeWidth={1.7} aria-hidden="true" />
+                <span>Без афиши</span>
+              </div>
             )}
             <div className="event-card-summary">
               <h3>{event.title}</h3>
@@ -108,16 +144,19 @@ export function Events({ id, role }: { id: string; role: Schemas['Role'] }) {
             <div className="event-card-actions">
               {!event.publication && (
                 <Button variant="secondary" onClick={() => setCollaborating(event)}>
+                  <FileEdit size={14} strokeWidth={2} aria-hidden="true" />
                   Совместный редактор
                 </Button>
               )}
               {event.publication?.state === 'PUBLISHED' && (
                 <Button variant="secondary" onClick={() => setAdmission(event)}>
+                  <ScanLine size={14} strokeWidth={2} aria-hidden="true" />
                   Контроль входа
                 </Button>
               )}
               {canEdit && (
                 <Button variant="secondary" onClick={() => setCover(event)}>
+                  <ImageIcon size={14} strokeWidth={2} aria-hidden="true" />
                   Афиша
                 </Button>
               )}
@@ -127,11 +166,13 @@ export function Events({ id, role }: { id: string; role: Schemas['Role'] }) {
                   disabled={!!event.publication}
                   onClick={() => setConfiguring(event)}
                 >
+                  <Sliders size={14} strokeWidth={2} aria-hidden="true" />
                   Настроить продажи
                 </Button>
               )}
               {canEdit && (
                 <Button variant="secondary" onClick={() => edit(event)}>
+                  <Pencil size={14} strokeWidth={2} aria-hidden="true" />
                   Редактировать
                 </Button>
               )}

@@ -2,6 +2,17 @@
   min-width: 0;
 }
 
+.featured-frame {
+  position: relative;
+  border-radius: 20px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: #0c0c13;
+  box-shadow:
+    0 30px 90px rgba(0, 0, 0, 0.68),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+
 .featured-track {
   display: flex;
   overflow-x: auto;
@@ -9,35 +20,66 @@
   scrollbar-width: none;
 }
 
+.featured-track::-webkit-scrollbar {
+  display: none;
+}
+
 .featured-slide {
   display: grid;
   flex: 0 0 100%;
   min-width: 0;
-  padding: 0 16px 12px 0;
   scroll-snap-align: start;
 }
 
 .featured-controls {
   display: flex;
-  gap: 6px;
+  gap: 8px;
   align-items: center;
   justify-content: flex-end;
-  padding-right: 16px;
-  font-size: 14px;
+  margin-top: 14px;
+  font-size: 13px;
   color: var(--ef-muted);
 }
 
-.featured-controls > span {
-  margin-right: 6px;
+.featured-pips {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-right: auto;
+}
+
+.featured-pip {
+  width: 22px;
+  height: 4px;
+  padding: 0;
+  min-height: 4px;
+  border-radius: 999px;
+  border: 0;
+  background: rgba(255, 255, 255, 0.16);
+  cursor: pointer;
+  transition:
+    width 220ms var(--ef-motion-ease),
+    background-color 220ms var(--ef-motion-ease);
+}
+
+.featured-pip.active {
+  width: 38px;
+  background: var(--ef-brand);
+}
+
+.featured-counter {
+  margin-right: 4px;
+  font-variant-numeric: tabular-nums;
 }
 
 .featured-controls .ef-button {
   min-width: 44px;
+  min-height: 44px;
   padding-inline: 10px;
 }
 
 .featured-controls .ef-button[aria-disabled='true'] {
-  opacity: 0.55;
+  opacity: 0.35;
   cursor: default;
 }
 

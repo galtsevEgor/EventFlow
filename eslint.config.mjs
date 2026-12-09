@@ -10,6 +10,8 @@ export default tseslint.config(
       '**/node_modules/**',
       'work/**',
       'docs/**',
+      'apps/storefront/public/organizer/**',
+      '.vercel/**',
       '**/next-env.d.ts',
       'spikes/booking/generated/**',
       'services/catalog/src/generated/**',

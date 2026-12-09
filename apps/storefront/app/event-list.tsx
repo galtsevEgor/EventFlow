@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import type { Schemas } from '@eventflow/api-client';
+import { StaggerGroup, StaggerItem } from '@eventflow/ui/motion';
 import { pageLink, type Search } from './catalog-api';
 import { EventCard } from './event-card';
 
@@ -21,7 +22,7 @@ export function EventList({
     >
       <div className="results-heading">
         <h2 id="results-title">Ближайшие мероприятия</h2>
-        <p>Найдено: {result.total}</p>
+        <p className="results-count">Найдено: {result.total}</p>
       </div>
       {result.events.length === 0 ? (
         <div className="empty">
@@ -30,11 +31,13 @@ export function EventList({
           <Link href="/">Сбросить фильтры</Link>
         </div>
       ) : (
-        <div className="public-event-grid">
+        <StaggerGroup className="public-event-grid">
           {result.events.map((event, index) => (
-            <EventCard event={event} key={event.id} variant={index} analytics />
+            <StaggerItem key={event.id} className="event-grid-item">
+              <EventCard event={event} variant={index} analytics />
+            </StaggerItem>
           ))}
-        </div>
+        </StaggerGroup>
       )}
       {result.pages > 1 && (
         <nav className="pagination" aria-label="Страницы каталога">

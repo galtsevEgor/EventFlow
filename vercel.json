@@ -1,0 +1,7 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "nextjs",
+  "installCommand": "pnpm --config.engine-strict=false install --frozen-lockfile",
+  "buildCommand": "node scripts/build-demo.mjs",
+  "outputDirectory": "apps/storefront/.next"
+}

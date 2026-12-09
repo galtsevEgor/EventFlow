@@ -1,9 +1,11 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { Suspense } from 'react';
+import { ArrowDownRight, ArrowLeft, Calendar, Clock, MapPin } from 'lucide-react';
+import { MagneticButton } from '@eventflow/ui/motion';
 import { getEvent } from '../../catalog-api';
 import { formatEventDateTime } from '../../format';
 import { SalePanel } from '../../sale-panel';
-import { Suspense } from 'react';
 import { SimilarEvents } from '../../recommendations/similar';
 import { FavoriteButton } from '../../recommendations/favorite';
 
@@ -51,6 +53,7 @@ export default async function EventPage({ params }: Props) {
     <main className="event-page">
       <section className="event-detail">
         <Link href="/" className="back-link">
+          <ArrowLeft size={16} strokeWidth={2} aria-hidden="true" />
           Все мероприятия
         </Link>
         <div className="event-heading">
@@ -59,29 +62,41 @@ export default async function EventPage({ params }: Props) {
         </div>
         <div className={event.coverId ? 'detail-grid' : 'detail-grid detail-grid--without-cover'}>
           {event.coverId && (
-            <img
-              className="detail-cover"
-              src={`/api/v1/covers/${event.coverId}`}
-              alt={`Афиша: ${event.title}`}
-              width={1000}
-              height={700}
-              fetchPriority="high"
-            />
+            <div className="detail-cover-frame">
+              <img
+                className="detail-cover"
+                src={`/api/v1/covers/${event.coverId}`}
+                alt={`Афиша: ${event.title}`}
+                width={1200}
+                height={800}
+                fetchPriority="high"
+              />
+            </div>
           )}
           <aside className="event-info" aria-label="Время и место">
             <h2>Когда и где</h2>
-            <p>
+            <p className="event-info-row">
+              <Calendar size={16} strokeWidth={2} aria-hidden="true" />
               <time dateTime={event.startsAt}>
                 {formatEventDateTime(event.startsAt, event.timeZone)}
               </time>
             </p>
-            <p className="muted">Часовой пояс: {event.timeZone}</p>
-            <p>
-              {event.city}, {event.address}
+            <p className="event-info-row muted">
+              <Clock size={15} strokeWidth={2} aria-hidden="true" />
+              Часовой пояс: {event.timeZone}
             </p>
-            <a className="event-booking-link" href="#booking">
-              К билетам
-            </a>
+            <p className="event-info-row">
+              <MapPin size={16} strokeWidth={2} aria-hidden="true" />
+              <span>
+                {event.city}, {event.address}
+              </span>
+            </p>
+            <MagneticButton strength={0.14} className="event-booking-magnetic">
+              <a className="event-booking-link" href="#booking">
+                К билетам
+                <ArrowDownRight size={16} strokeWidth={2.2} aria-hidden="true" />
+              </a>
+            </MagneticButton>
           </aside>
           <section className="event-booking" id="booking" aria-labelledby="booking-title">
             <h2 id="booking-title" tabIndex={-1}>

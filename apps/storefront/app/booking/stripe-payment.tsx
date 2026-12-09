@@ -32,8 +32,14 @@ export default function StripePayment(props: Props) {
         clientSecret: props.clientSecret,
         locale: 'ru',
         appearance: {
-          theme: 'stripe',
-          variables: { colorPrimary: '#285a45', borderRadius: '8px' },
+          theme: 'night',
+          variables: {
+            colorPrimary: '#f5a623',
+            colorBackground: '#0b0b12',
+            colorText: '#f5f2eb',
+            colorDanger: '#ff5a3c',
+            borderRadius: '10px',
+          },
         },
       }}
     >

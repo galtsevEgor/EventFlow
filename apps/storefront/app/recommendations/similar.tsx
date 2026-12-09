@@ -1,11 +1,15 @@
 import Link from 'next/link';
 import { createApiClient } from '@eventflow/api-client';
 import { recommendationPageSchema, type RecommendationPage } from '@eventflow/event-contracts';
+import { buildSimilarDemoEvents, isDemoMode } from '../demo/data';
 import { RecommendationCards } from './cards';
 
 const SIMILAR_EVENTS_REQUEST_TIMEOUT_MS = 1_800;
 
 export async function similarEvents(id: string): Promise<RecommendationPage | null> {
+  if (isDemoMode()) {
+    return buildSimilarDemoEvents(id);
+  }
   try {
     const client = createApiClient(process.env.BFF_URL ?? 'http://127.0.0.1:4000').client;
     const result = await client.GET('/api/v1/events/{id}/similar', {

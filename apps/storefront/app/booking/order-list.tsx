@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { unwrap } from '@eventflow/api-client';
 import { Alert, Button } from '@eventflow/ui';
+import { ArrowUpRight } from 'lucide-react';
 import { BookingProvider, orderLabels, SignIn, useBuyer } from './client';
 import { formatPrice } from '../format';
 import { BuyerWaitlist } from './waitlist';
@@ -60,7 +61,7 @@ function List() {
               <small>Мест: {order.items.length}</small>
             </span>
             <span aria-hidden="true" className="order-summary-arrow">
-              ↗
+              <ArrowUpRight size={17} strokeWidth={2.2} />
             </span>
           </a>
         ))}
