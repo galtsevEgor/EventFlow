@@ -1,10 +1,8 @@
 'use client';
-import { SiteHeader } from './site-header';
 
 export default function ErrorPage({ reset }: { reset: () => void }) {
   return (
     <main className="storefront-page">
-      <SiteHeader />
       <section className="site-message">
         <h1>Не удалось загрузить страницу</h1>
         <p>Попробуйте ещё раз через несколько секунд.</p>

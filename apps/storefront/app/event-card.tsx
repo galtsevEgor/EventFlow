@@ -6,10 +6,12 @@ export function EventCard({
   event,
   reason,
   analytics = false,
+  variant = 0,
 }: {
   event: Schemas['PublicEvent'];
   reason?: string;
   analytics?: boolean;
+  variant?: number;
 }) {
   return (
     <article
@@ -18,21 +20,23 @@ export function EventCard({
       data-analytics-event={analytics ? event.id : undefined}
     >
       <Link href={'/events/' + event.id} className="event-link">
-        <div className="event-card-art">
+        <div className={`event-poster poster-${variant % 3}`}>
           {event.coverId && (
             <img
               src={'/api/v1/covers/' + event.coverId}
-              alt={'Афиша: ' + event.title}
+              alt=""
               loading="lazy"
               width={640}
               height={400}
             />
           )}
+          <div className="card-content">
+            <h3>{event.title}</h3>
+            <p>{event.city}</p>
+            {reason && <p className="recommendation-reason">{reason}</p>}
+          </div>
         </div>
-        <div className="card-content">
-          {reason && <p className="recommendation-reason">{reason}</p>}
-          <p className="event-city">{event.city}</p>
-          <h3>{event.title}</h3>
+        <div className="event-stub">
           <time dateTime={event.startsAt}>
             {formatEventDateTime(event.startsAt, event.timeZone)}
           </time>

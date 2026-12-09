@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import '@eventflow/ui/brand.css';
 import './styles.css';
 import './theme.css';
+import { SiteHeader } from './site-header';
 import { AnalyticsCollector } from './analytics';
 
 export const metadata: Metadata = {
@@ -13,10 +14,20 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="ru">
+    <html lang="ru" data-scroll-behavior="smooth">
       <body>
         <AnalyticsCollector />
-        {children}
+        <a href="#page-content" className="skip-link">
+          К содержанию
+        </a>
+        <SiteHeader />
+        <div id="page-content" tabIndex={-1}>
+          {children}
+        </div>
+        <footer className="site-footer">
+          <span>EventFlow</span>
+          <span>Афиша и билеты</span>
+        </footer>
       </body>
     </html>
   );

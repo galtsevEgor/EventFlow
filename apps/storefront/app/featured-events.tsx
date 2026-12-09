@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useRef, useState } from 'react';
 import type { Schemas } from '@eventflow/api-client';
 import { formatEventDateTime, formatPrice } from './format';
+import './catalog.css';
 
 export function FeaturedEvents({
   events,
@@ -36,34 +37,39 @@ export function FeaturedEvents({
         }}
       >
         {events.map((event, index) => (
-          <article className="featured-slide" key={event.id} data-analytics-event={event.id}>
-            <Link href={'/events/' + event.id} className="featured-link">
-              <div className="featured-art">
-                {event.coverId && (
-                  <img
-                    src={'/api/v1/covers/' + event.coverId}
-                    alt=""
-                    width={640}
-                    height={360}
-                    loading={index === 0 ? 'eager' : 'lazy'}
-                  />
-                )}
-              </div>
-              <div className="featured-caption">
+          <div className="featured-slide" key={event.id}>
+            <article
+              className="featured-event"
+              data-analytics-event={event.id}
+              aria-labelledby={`featured-${event.id}`}
+            >
+              {index > 0 && event.coverId && (
+                <img
+                  className="featured-cover"
+                  src={'/api/v1/covers/' + event.coverId}
+                  alt=""
+                  width={640}
+                  height={400}
+                  loading="lazy"
+                />
+              )}
+              <div className="featured-copy">
+                <h2 id={`featured-${event.id}`}>{event.title}</h2>
                 <p>
-                  {event.city} ·{' '}
                   <time dateTime={event.startsAt}>
                     {formatEventDateTime(event.startsAt, event.timeZone)}
                   </time>
+                  <span>{event.city}</span>
                 </p>
-                <h2>{event.title}</h2>
-                <strong>от {formatPrice(event.minPriceMinor)}</strong>
+                <div className="featured-ticket">
+                  <Link href={`/events/${event.id}`} aria-describedby={`featured-${event.id}`}>
+                    Смотреть событие
+                  </Link>
+                  <span>от {formatPrice(event.minPriceMinor)}</span>
+                </div>
               </div>
-              <span className="featured-link-arrow" aria-hidden="true">
-                ↗
-              </span>
-            </Link>
-          </article>
+            </article>
+          </div>
         ))}
       </div>
       {events.length > 1 && (
@@ -73,6 +79,7 @@ export function FeaturedEvents({
           </span>
           <button
             type="button"
+            className="ef-button ef-button--secondary"
             aria-label="Предыдущее событие"
             aria-disabled={current === 0}
             onClick={() => goTo(current - 1)}
@@ -81,6 +88,7 @@ export function FeaturedEvents({
           </button>
           <button
             type="button"
+            className="ef-button ef-button--secondary"
             aria-label="Следующее событие"
             aria-disabled={current === events.length - 1}
             onClick={() => goTo(current + 1)}

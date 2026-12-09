@@ -12,11 +12,11 @@
 .product-filters select,
 .product-filters input,
 .product-trend select {
-  border: 1px solid #bcc4d1;
+  border: 1px solid var(--ef-control-border);
   border-radius: 0.4rem;
   padding: 0.6rem;
-  background: white;
-  color: #172033;
+  background: var(--ef-surface);
+  color: var(--ef-ink);
 }
 .product-kpis {
   display: grid;
@@ -25,12 +25,12 @@
 }
 .product-kpis > div {
   padding: 1rem;
-  background: #f5f7fc;
+  background: var(--ef-raised);
   border-radius: 0.6rem;
 }
 .product-kpis dt {
   font-size: 0.9rem;
-  color: #4d576b;
+  color: var(--ef-muted);
 }
 .product-kpis dd {
   margin: 0.5rem 0 0;
@@ -39,7 +39,7 @@
 .product-kpis small {
   display: block;
   font-size: 0.8rem;
-  color: #4d576b;
+  color: var(--ef-muted);
 }
 .product-trend {
   margin: 2rem 0 0;
@@ -56,6 +56,6 @@
   background: none;
   border: 0;
   text-decoration: underline;
-  color: #334daa;
+  color: var(--ef-brand-strong);
   cursor: pointer;
 }

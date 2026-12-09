@@ -42,6 +42,10 @@
   border-color: var(--site-link);
   background: var(--site-tint);
 }
+.ops-source:not(.ops-source--selected):hover {
+  background: var(--ef-brand-soft);
+  border-color: var(--ef-brand);
+}
 .ops-source span {
   font-size: 14px;
   color: var(--site-muted);

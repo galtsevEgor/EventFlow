@@ -58,7 +58,9 @@ export function SearchBox({ initialValue }: { initialValue: string }) {
   };
   return (
     <div className="search-box">
-      <label htmlFor={id}>Название или описание</label>
+      <label className="sr-only" htmlFor={id}>
+        Название или описание
+      </label>
       <input
         id={id}
         name="q"

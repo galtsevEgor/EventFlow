@@ -1,22 +1,59 @@
 :root {
-  --ef-ink: var(--site-ink, #173b32);
-  --ef-green: var(--site-dark, #22654c);
-  --ef-border: var(--site-line, #d6e0d7);
-  --ef-muted: var(--site-muted, #52685b);
+  --ef-font: 'Segoe UI', system-ui, sans-serif;
+  --ef-ink: #251734;
+  --ef-muted: #665572;
+  --ef-brand: #572897;
+  --ef-brand-strong: #431b7c;
+  --ef-brand-soft: #ebdff8;
+  --ef-accent: #f5e289;
+  --ef-night: #291944;
+  --ef-paper: #f0ebf8;
+  --ef-surface: #fffcff;
+  --ef-raised: #e5d9f2;
+  --ef-border: #d5c8e4;
+  --ef-control-border: #917ca5;
+  --ef-focus: #6532a1;
+  --ef-radius: 14px;
+  --ef-shadow: 0 8px 22px #29194413;
+  --ef-motion-quick: 130ms;
+  --ef-motion-base: 220ms;
+  --ef-motion-image: 340ms;
+  --ef-motion-ease: cubic-bezier(0.2, 0.75, 0.25, 1);
+  --ef-dialog-offset: 8px;
+}
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --ef-motion-quick: 70ms;
+    --ef-motion-base: 90ms;
+    --ef-dialog-offset: 0px;
+  }
+}
+:where(a, button, input, select, textarea, summary) {
+  transition-property: color, background-color, border-color, box-shadow, opacity;
+  transition-duration: var(--ef-motion-quick);
+  transition-timing-function: var(--ef-motion-ease);
+}
+@media (prefers-reduced-motion: no-preference) {
+  :where(button) {
+    transition-property: color, background-color, border-color, box-shadow, opacity, scale;
+  }
+  :where(button:not(:disabled):not([aria-disabled='true'])):active {
+    scale: 0.98;
+  }
 }
 .ef-button {
   font: inherit;
-  font-weight: 600;
+  font-weight: 700;
   border: 1px solid transparent;
   padding: 11px 18px;
-  border-radius: 9px;
+  border-radius: 8px;
   cursor: pointer;
-  background: var(--ef-green);
+  background: var(--ef-brand);
   color: white;
   min-height: 44px;
 }
-.ef-button:hover {
-  filter: brightness(0.94);
+.ef-button:where(:not(:disabled)):hover {
+  background: var(--ef-brand-strong);
 }
 .ef-button:disabled {
   opacity: 0.55;
@@ -24,13 +61,63 @@
 }
 .ef-button--secondary {
   color: var(--ef-ink);
-  background: white;
+  background: var(--ef-surface);
   border-color: var(--ef-border);
+}
+.ef-button--secondary:where(:not(:disabled)):hover {
+  background: var(--ef-raised);
+  border-color: var(--ef-control-border);
 }
 .ef-button--danger {
   color: #8b2424;
   background: #fff1f0;
   border-color: #edc6c3;
+}
+.ef-button--danger:where(:not(:disabled)):hover {
+  background: #fde1de;
+}
+.ef-seat-choice {
+  text-align: left;
+}
+.ef-seat-choice[aria-pressed='true'] {
+  border-color: var(--ef-brand);
+  background: var(--ef-brand-soft);
+  box-shadow: inset 0 0 0 1px var(--ef-brand);
+}
+.ef-map-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px 12px;
+}
+.ef-map-modes {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  padding: 3px;
+  border: 1px solid var(--ef-border);
+  border-radius: 10px;
+  background: var(--ef-surface);
+}
+.ef-map-modes .ef-button {
+  border-color: transparent;
+  padding-inline: 12px;
+}
+.ef-map-modes .ef-button[aria-pressed='true'] {
+  background: var(--ef-brand);
+  color: white;
+}
+.ef-map-hint {
+  min-height: 1.5em;
+  margin: 6px 0;
+  padding: 6px 8px;
+  border-radius: 6px;
+  font-size: 14px;
+  transition: background-color var(--ef-motion-quick) var(--ef-motion-ease);
+}
+.ef-map-hint[data-seat-preview] {
+  background: var(--ef-surface);
 }
 .ef-field {
   display: grid;
@@ -45,15 +132,18 @@
   width: 100%;
   min-width: 0;
   padding: 12px;
-  border: 1px solid #a4b6aa;
+  border: 1px solid var(--ef-control-border);
   border-radius: 8px;
   font: inherit;
-  background: white;
+  background: var(--ef-surface);
   color: var(--ef-ink);
   min-height: 44px;
 }
 .ef-field input[aria-invalid='true'] {
   border-color: #a02d2d;
+}
+.ef-field :is(input, select, textarea):where(:not([aria-invalid='true'])):focus {
+  border-color: var(--ef-focus);
 }
 .ef-field-error {
   color: #a02d2d;
@@ -72,7 +162,7 @@
   padding: 30px;
   border: 1px dashed var(--ef-border);
   border-radius: 12px;
-  background: #fafcf9;
+  background: var(--ef-surface);
 }
 .ef-empty h3 {
   margin-top: 0;
@@ -86,7 +176,7 @@
   display: inline-flex;
   padding: 6px 10px;
   border-radius: 30px;
-  background: var(--site-tint, #e9f0e4);
+  background: var(--ef-brand-soft);
   color: var(--ef-ink);
   font-size: 12px;
   font-weight: 600;
@@ -95,13 +185,13 @@
 .ef-skeleton {
   padding: 24px;
   border-radius: 10px;
-  background: var(--site-tint, #e8eee7);
+  background: var(--ef-raised);
   color: var(--ef-muted);
 }
 .ef-overlay {
   position: fixed;
   inset: 0;
-  background: #102b23a6;
+  background: #211a24ad;
   z-index: 20;
 }
 .ef-dialog {
@@ -112,11 +202,11 @@
   width: min(540px, calc(100vw - 32px));
   max-height: 85dvh;
   overflow-y: auto;
-  background: white;
+  background: var(--ef-surface);
   padding: 28px;
   border-radius: 16px;
   z-index: 21;
-  box-shadow: 0 20px 80px #102b2340;
+  box-shadow: 0 20px 80px #211a2440;
 }
 .ef-dialog h2 {
   margin-top: 0;
@@ -128,7 +218,44 @@
   color: var(--ef-muted);
   line-height: 1.5;
 }
-:is(button, input, select, textarea, a):focus-visible {
-  outline: 3px solid var(--site-focus, #44876b);
+.ef-overlay[data-state='open'] {
+  animation: ef-appear var(--ef-motion-base) var(--ef-motion-ease);
+}
+.ef-overlay[data-state='closed'],
+.ef-dialog[data-state='closed'] {
+  animation: ef-disappear var(--ef-motion-quick) ease-in forwards;
+}
+.ef-dialog[data-state='open'] {
+  animation: ef-dialog-enter var(--ef-motion-base) var(--ef-motion-ease);
+}
+@keyframes ef-appear {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes ef-disappear {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes ef-dialog-enter {
+  from {
+    opacity: 0;
+    translate: 0 var(--ef-dialog-offset);
+  }
+}
+@supports selector(details::details-content) {
+  :where(details)::details-content {
+    opacity: 0;
+    transition:
+      opacity var(--ef-motion-quick) var(--ef-motion-ease),
+      content-visibility var(--ef-motion-quick) allow-discrete;
+  }
+  :where(details[open])::details-content {
+    opacity: 1;
+  }
+}
+:is(button, input, select, textarea, a, summary):focus-visible {
+  outline: 3px solid var(--ef-focus);
   outline-offset: 3px;
 }

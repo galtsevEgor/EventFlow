@@ -2,41 +2,35 @@
 
 :root {
   --site-font: 'Inter Variable', 'Segoe UI', sans-serif;
-  --site-ink: #21192d;
-  --site-muted: #61596c;
-  --site-paper: #f7f4f2;
-  --site-panel: #fffdfc;
-  --site-line: #e7dfe5;
-  --site-dark: #251a37;
+  --site-ink: var(--ef-ink, #251734);
+  --site-muted: var(--ef-muted, #665572);
+  --site-paper: var(--ef-paper, #f0ebf8);
+  --site-panel: var(--ef-surface, #fffcff);
+  --site-line: var(--ef-border, #d5c8e4);
+  --site-dark: var(--ef-night, #291944);
   --site-dark-muted: #ddd1e9;
-  --site-accent: #ff9f82;
-  --site-accent-hover: #ffb59f;
-  --site-link: #674186;
-  --site-tint: #f1eaf8;
-  --site-focus: #a35cbd;
-  --site-radius: 24px;
-  --site-shadow: 0 12px 36px #291a3410;
-  --site-motion: 180ms ease;
+  --site-accent: var(--ef-accent, #f5e289);
+  --site-accent-hover: #fff0b5;
+  --site-link: var(--ef-brand-strong, #431b7c);
+  --site-tint: var(--ef-brand-soft, #ebdff8);
+  --site-focus: var(--ef-focus, #6532a1);
+  --site-radius: var(--ef-radius, 14px);
+  --site-shadow: var(--ef-shadow, 0 8px 22px #29194413);
+  --site-motion: var(--ef-motion-quick, 180ms) var(--ef-motion-ease, ease);
 }
 
 .ef-brand-mark {
-  display: grid;
+  display: block;
   flex: none;
-  place-items: center;
-  width: 31px;
-  height: 24px;
-  color: var(--site-dark);
-  background: var(--site-accent);
-  border-radius: 7px;
+  width: 30px;
+  height: 26px;
+  border-radius: 6px;
+  background:
+    linear-gradient(110deg, transparent 56%, #d8bdf7 57% 63%, transparent 64%),
+    var(--ef-brand, #572897);
   mask-image:
     radial-gradient(circle at 0 50%, transparent 3px, #000 3.5px),
     radial-gradient(circle at 100% 50%, transparent 3px, #000 3.5px);
   mask-composite: intersect;
-}
-
-.ef-brand-mark::after {
-  content: '↗';
-  font-size: 16px;
-  font-weight: 750;
-  line-height: 1;
+  transform: rotate(-8deg);
 }

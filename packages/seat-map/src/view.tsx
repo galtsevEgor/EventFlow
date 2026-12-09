@@ -78,60 +78,75 @@ export function VenueMapView(props: VenueMapViewProps) {
       aria-label={props.edit ? 'Редактор плана зала' : 'Выбор мест в зале'}
       style={{ minWidth: 0, width: '100%' }}
     >
-      <div className="venue-map-controls" style={toolbarStyle}>
-        <button
-          type="button"
-          aria-label="Увеличить план"
-          disabled={fallback || !ready || showList}
-          onClick={() => renderer.current?.zoom(1.25)}
-        >
-          +
-        </button>
-        <button
-          type="button"
-          aria-label="Уменьшить план"
-          disabled={fallback || !ready || showList}
-          onClick={() => renderer.current?.zoom(0.8)}
-        >
-          −
-        </button>
-        <button
-          type="button"
-          disabled={fallback || !ready || showList}
-          onClick={() => renderer.current?.fit()}
-        >
-          Показать весь зал
-        </button>
-        <button
-          type="button"
-          aria-pressed={listVisible}
-          disabled={fallback}
-          onClick={() => setShowList((value) => !value)}
-        >
-          {listVisible ? 'План зала' : 'Список мест'}
-        </button>
+      <div className="ef-map-toolbar">
+        <div className="ef-map-modes" role="group" aria-label="Представление зала">
+          <button
+            type="button"
+            className="ef-button ef-button--secondary"
+            aria-pressed={!listVisible}
+            disabled={fallback}
+            onClick={() => setShowList(false)}
+          >
+            План зала
+          </button>
+          <button
+            type="button"
+            className="ef-button ef-button--secondary"
+            aria-pressed={listVisible}
+            onClick={() => setShowList(true)}
+          >
+            Список мест
+          </button>
+        </div>
+        <div style={toolbarStyle}>
+          <button
+            type="button"
+            className="ef-button ef-button--secondary"
+            aria-label="Увеличить план"
+            disabled={fallback || !ready || showList}
+            onClick={() => renderer.current?.zoom(1.25)}
+          >
+            +
+          </button>
+          <button
+            type="button"
+            className="ef-button ef-button--secondary"
+            aria-label="Уменьшить план"
+            disabled={fallback || !ready || showList}
+            onClick={() => renderer.current?.zoom(0.8)}
+          >
+            −
+          </button>
+          <button
+            type="button"
+            className="ef-button ef-button--secondary"
+            disabled={fallback || !ready || showList}
+            onClick={() => renderer.current?.fit()}
+          >
+            Показать весь зал
+          </button>
+        </div>
       </div>
       {fallback && <p role="status">Графический план недоступен. Выберите места в списке.</p>}
       {!fallback && !ready && <p role="status">Загрузка плана…</p>}
       <div
         ref={host}
-        className="venue-map-canvas"
         aria-label="План зала. Для выбора с клавиатуры откройте список мест."
         style={{
-          height: 'var(--venue-map-height, clamp(280px, 55vh, 580px))',
+          height: 'var(--ef-venue-map-height, clamp(280px, 55vh, 580px))',
           width: '100%',
           display: listVisible ? 'none' : 'block',
           touchAction: 'none',
           overflow: 'hidden',
-          border: '1px solid #cbd5e1',
+          border: '1px solid var(--ef-border, #ded6d1)',
           borderRadius: 8,
           marginTop: 8,
         }}
       />
       {!listVisible && (
-        <p style={{ minHeight: '1.5em', fontSize: 14, margin: '6px 0' }}>
+        <p className="ef-map-hint" data-seat-preview={tooltip ? '' : undefined}>
           {tooltip ||
-            'Нажмите на место для выбора. Колесо или два пальца — масштаб; перетаскивание — перемещение.'}
+            'Нажмите на место, чтобы выбрать его. Масштаб меняется колесом мыши или жестом двумя пальцами.'}
         </p>
       )}
       {listVisible && (
@@ -147,6 +162,7 @@ export function VenueMapView(props: VenueMapViewProps) {
               <button
                 key={seat.seatId}
                 type="button"
+                className="ef-button ef-button--secondary ef-seat-choice"
                 aria-pressed={props.selectedIds.includes(seat.seatId)}
                 disabled={!canSelect(seat, props)}
                 onClick={(event) =>
@@ -155,38 +171,34 @@ export function VenueMapView(props: VenueMapViewProps) {
                     props.edit ? event.shiftKey || event.ctrlKey || event.metaKey : true,
                   )
                 }
-                style={{
-                  textAlign: 'left',
-                  padding: 10,
-                  borderRadius: 6,
-                  border: props.selectedIds.includes(seat.seatId)
-                    ? '3px solid #0f172a'
-                    : '1px solid #94a3b8',
-                }}
               >
                 {describeSeat(seat, props.currency)}
               </button>
             ))}
           </div>
-          <nav aria-label="Страницы мест" style={{ ...toolbarStyle, marginTop: 12 }}>
-            <button
-              type="button"
-              disabled={currentPage === 0}
-              onClick={() => setPage(currentPage - 1)}
-            >
-              Предыдущие места
-            </button>
-            <span>
-              Страница {currentPage + 1} из {pageCount}
-            </span>
-            <button
-              type="button"
-              disabled={currentPage + 1 >= pageCount}
-              onClick={() => setPage(currentPage + 1)}
-            >
-              Следующие места
-            </button>
-          </nav>
+          {pageCount > 1 && (
+            <nav aria-label="Страницы мест" style={{ ...toolbarStyle, marginTop: 12 }}>
+              <button
+                type="button"
+                className="ef-button ef-button--secondary"
+                disabled={currentPage === 0}
+                onClick={() => setPage(currentPage - 1)}
+              >
+                Предыдущие места
+              </button>
+              <span>
+                Страница {currentPage + 1} из {pageCount}
+              </span>
+              <button
+                type="button"
+                className="ef-button ef-button--secondary"
+                disabled={currentPage + 1 >= pageCount}
+                onClick={() => setPage(currentPage + 1)}
+              >
+                Следующие места
+              </button>
+            </nav>
+          )}
         </div>
       )}
       <ul

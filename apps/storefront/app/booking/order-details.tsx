@@ -125,7 +125,7 @@ function Details({ id }: { id: string }) {
     <article className="order-card order-details" data-live={live ? 'true' : 'false'}>
       <header className="order-heading">
         <h1>{data.title}</h1>
-        <p className="order-state" data-state={data.state} role="status">
+        <p className="order-state order-status" data-state={data.state} role="status">
           {orderLabels[data.state]}
         </p>
       </header>

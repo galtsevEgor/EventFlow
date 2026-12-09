@@ -20,24 +20,24 @@ function buildWorld(props: VenueMapViewProps): {
   const nodes = new Map<string, Container>();
   const background = new Graphics()
     .rect(0, 0, props.map.width, props.map.height)
-    .fill(0xf8fafc)
-    .stroke({ color: 0xcbd5e1, width: 1 });
+    .fill(0xfffcff)
+    .stroke({ color: 0xd5c8e4, width: 1 });
   world.addChild(background);
   for (const feature of props.map.features) {
     const graphic = new Graphics()
       .roundRect(feature.x, feature.y, feature.width, feature.height, 5)
       .fill({
-        color: feature.kind === 'stage' ? 0x334155 : feature.kind === 'aisle' ? 0xe2e8f0 : 0xdbeafe,
+        color: feature.kind === 'stage' ? 0x492276 : feature.kind === 'aisle' ? 0xeae0f4 : 0xd8b9ee,
         alpha: feature.kind === 'sector' ? 0.35 : 1,
       })
-      .stroke({ color: 0x94a3b8, width: 1 });
+      .stroke({ color: 0x917ca5, width: 1 });
     world.addChild(graphic);
     const label = new Text({
       text: feature.label,
       style: {
         fontFamily: 'sans-serif',
         fontSize: 14,
-        fill: feature.kind === 'stage' ? 0xffffff : 0x334155,
+        fill: feature.kind === 'stage' ? 0xffffff : 0x251734,
         wordWrap: true,
         wordWrapWidth: Math.max(20, feature.width - 8),
       },
@@ -61,24 +61,28 @@ function buildWorld(props: VenueMapViewProps): {
         : info?.state === 'SOLD'
           ? 0x64748b
           : 0xcbd5e1;
+    const marked = selected.has(seat.seatId);
     const graphic = new Graphics()
-      .circle(0, 0, seatRadius)
+      .roundRect(-seatRadius, -seatRadius * 0.84, seatRadius * 2, seatRadius * 1.68, 5)
       .fill(color)
       .stroke({
-        color: selected.has(seat.seatId) ? 0x0f172a : 0xffffff,
-        width: selected.has(seat.seatId) ? 4 : 1,
+        color: marked ? 0x251734 : 0xffffff,
+        width: marked ? 4 : 1,
       });
-    graphic.moveTo(-6, -10).lineTo(6, -10).stroke({ color: 0xffffff, width: 2 });
+    graphic.moveTo(-8, 6).lineTo(8, 6).stroke({ color: 0xffffff, alpha: 0.65, width: 1.5 });
     if (info?.state === 'SOLD' || info?.state === 'DISABLED')
       graphic
-        .moveTo(-5, -4)
-        .lineTo(5, 4)
-        .moveTo(5, -4)
-        .lineTo(-5, 4)
+        .moveTo(-5, -6)
+        .lineTo(5, 3)
+        .moveTo(5, -6)
+        .lineTo(-5, 3)
         .stroke({ color: 0xffffff, width: 1.5 });
     group.addChild(graphic);
     const number = new Text({
-      text: String(info?.number ?? seat.seatId.split('-s')[1]),
+      text:
+        info?.state === 'SOLD' || info?.state === 'DISABLED'
+          ? ''
+          : String(info?.number ?? seat.seatId.split('-s')[1]),
       style: {
         fontFamily: 'sans-serif',
         fontSize: 10,
@@ -87,7 +91,7 @@ function buildWorld(props: VenueMapViewProps): {
       },
     });
     number.anchor.set(0.5);
-    number.y = 3;
+    number.y = -2;
     group.addChild(number);
     world.addChild(group);
     nodes.set(seat.seatId, group);
@@ -136,8 +140,8 @@ export function createScene(stage: Container): (state: SceneState) => void {
     if (state.box)
       scene.box
         .rect(state.box.x, state.box.y, state.box.width, state.box.height)
-        .fill({ color: 0x2563eb, alpha: 0.1 })
-        .stroke({ color: 0x2563eb, width: 1.5 / view.scale });
+        .fill({ color: 0x572897, alpha: 0.1 })
+        .stroke({ color: 0x572897, width: 1.5 / view.scale });
     hadBox = Boolean(state.box);
   };
 }

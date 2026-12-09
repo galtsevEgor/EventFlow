@@ -1,14 +1,11 @@
 import type { Metadata } from 'next';
 import { ApiRequestError, type Schemas } from '@eventflow/api-client';
+import { AgendaDates } from './agenda';
 import { listEvents, type Search } from './catalog-api';
 import { EventList } from './event-list';
+import { FeaturedEvents } from './featured-events';
 import { searchEvents, SearchInputError } from './search-api';
 import { SearchBox } from './search-box';
-import { SiteHeader } from './site-header';
-import { FeaturedEvents } from './featured-events';
-import './catalog.css';
-
-const FEATURED_EVENT_LIMIT = 4;
 
 export const dynamic = 'force-dynamic';
 export async function generateMetadata({
@@ -49,48 +46,91 @@ export default async function Home({ searchParams }: { searchParams: Promise<Sea
         ? cause.message
         : 'Каталог временно недоступен. Попробуйте обновить страницу.';
   }
-  const value = (key: string) => (typeof search[key] === 'string' ? search[key] : '');
-  const featured = Object.values(search).some(Boolean)
-    ? []
-    : (result?.events.slice(0, FEATURED_EVENT_LIMIT) ?? []);
+  const hasFilters = Object.values(search).some(Boolean);
+  const filters = <CatalogFilters search={search} enhanced={enhanced} facets={facets} />;
+  const featured = result?.events.slice(0, 3) ?? [];
   return (
-    <main className="storefront-page catalog-page">
-      <SiteHeader />
-      <section className="catalog-hero" aria-labelledby="headline">
-        <div className="catalog-hero-copy">
-          <h1 id="headline">Афиша мероприятий</h1>
-          {featured.length > 0 && (
-            <a className="site-action" href="#catalog-filters">
-              К поиску <span aria-hidden="true">↓</span>
-            </a>
-          )}
-        </div>
-        {featured.length > 0 && <FeaturedEvents events={featured} searchProof={searchProof} />}
-      </section>
-      <section className="catalog-filter-panel" aria-labelledby="catalog-filters">
-        <h2 id="catalog-filters" tabIndex={-1}>
-          Поиск мероприятий
-        </h2>
-        <form
-          action="/"
-          method="get"
-          className={'catalog-filters' + (enhanced ? ' enhanced-filters' : '')}
-          aria-label="Фильтры мероприятий"
+    <main className="catalog-page">
+      {hasFilters ? (
+        <section className="catalog-browse" aria-labelledby="catalog-heading">
+          <div className="browse-heading">
+            <h1 id="catalog-heading">Поиск событий</h1>
+            <a href="/">Сбросить фильтры</a>
+          </div>
+          {filters}
+        </section>
+      ) : (
+        <section
+          className={featured.length ? 'catalog-hero' : 'catalog-hero catalog-hero--empty'}
+          aria-labelledby="headline"
         >
-          {enhanced ? (
-            <SearchBox initialValue={value('q')} key={value('q')} />
-          ) : (
-            <label>
-              Название
-              <input
-                name="q"
-                type="search"
-                maxLength={160}
-                defaultValue={value('q')}
-                placeholder="Что ищем?"
-              />
-            </label>
-          )}
+          <div className="hero-copy">
+            <h1 id="headline">
+              Планы <br />
+              на вечер
+            </h1>
+            <p className="intro">Концерты, кино и театр в вашем городе.</p>
+            {filters}
+            {result && <AgendaDates events={result.events} />}
+          </div>
+          {featured.length > 0 && <FeaturedEvents events={featured} searchProof={searchProof} />}
+        </section>
+      )}
+      {limited && (
+        <p role="status" className="search-notice">
+          Сейчас доступен упрощённый поиск по названию и описанию. Фильтры продолжают работать.
+        </p>
+      )}
+      {error && (
+        <div role="alert" className="empty">
+          {error} <a href="/">Сбросить фильтры</a>
+        </div>
+      )}
+      {result && <EventList result={result} search={search} searchProof={searchProof} />}
+    </main>
+  );
+}
+
+function CatalogFilters({
+  search,
+  enhanced,
+  facets,
+}: {
+  search: Search;
+  enhanced: boolean;
+  facets: Schemas['SearchPage']['facets'] | undefined;
+}) {
+  const value = (key: string) => (typeof search[key] === 'string' ? search[key] : '');
+  const filterCount = ['city', 'from', 'to', 'minPrice', 'maxPrice'].filter((key) =>
+    value(key),
+  ).length;
+  const showFilters = Boolean(filterCount || (value('sort') && value('sort') !== 'date'));
+  return (
+    <form action="/" method="get" className="catalog-filters" aria-label="Фильтры мероприятий">
+      <div className="search-ticket">
+        <span className="search-mark" aria-hidden="true" />
+        {enhanced ? (
+          <SearchBox initialValue={value('q')} key={value('q')} />
+        ) : (
+          <label className="search-box">
+            <span className="sr-only">Название</span>
+            <input
+              name="q"
+              type="search"
+              maxLength={160}
+              defaultValue={value('q')}
+              placeholder="Что ищем?"
+            />
+          </label>
+        )}
+        <button className="search-submit" type="submit">
+          Найти события
+        </button>
+      </div>
+      {value('pageSize') && <input type="hidden" name="pageSize" value={value('pageSize')} />}
+      <details className="catalog-filter-drawer" open={showFilters}>
+        <summary>Фильтры{filterCount > 0 && <span>{filterCount}</span>}</summary>
+        <div className="catalog-filter-fields">
           <label>
             Город
             <input
@@ -100,16 +140,16 @@ export default async function Home({ searchParams }: { searchParams: Promise<Sea
               placeholder="Все города"
               list={enhanced ? 'search-cities' : undefined}
             />
-            {facets && (
-              <datalist id="search-cities">
-                {facets.cities.map((city) => (
-                  <option key={city.value} value={city.value}>
-                    {city.count} событий
-                  </option>
-                ))}
-              </datalist>
-            )}
           </label>
+          {enhanced && (
+            <datalist id="search-cities">
+              {facets?.cities.map((city) => (
+                <option key={city.value} value={city.value}>
+                  {city.count} событий
+                </option>
+              ))}
+            </datalist>
+          )}
           <label>
             С даты
             <input name="from" type="date" defaultValue={value('from')} />
@@ -158,26 +198,12 @@ export default async function Home({ searchParams }: { searchParams: Promise<Sea
               </label>
             </>
           )}
-          <button type="submit" className="site-action">
-            Найти события
-          </button>
-        </form>
+        </div>
         <p className="filter-hint">Даты указаны по местному времени мероприятия.</p>
-      </section>
-      <div className="catalog-results">
-        {limited && (
-          <p role="status" className="search-notice">
-            Сейчас доступен упрощённый поиск по названию и описанию. Фильтры продолжают работать.
-          </p>
-        )}
-        {error && (
-          <div role="alert" className="empty">
-            {error} <a href="/">Сбросить фильтры</a>
-          </div>
-        )}
-        {result && <EventList result={result} search={search} searchProof={searchProof} />}
-      </div>
-      <footer className="site-footer">EventFlow</footer>
-    </main>
+        <button className="filter-apply" type="submit">
+          Применить фильтры
+        </button>
+      </details>
+    </form>
   );
 }

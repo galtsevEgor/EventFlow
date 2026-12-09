@@ -13,9 +13,14 @@ export function EventList({
   searchProof?: string | undefined;
 }) {
   return (
-    <div id="catalog" data-search-proof={searchProof}>
+    <section
+      className="catalog-results"
+      id="catalog"
+      data-search-proof={searchProof}
+      aria-labelledby="results-title"
+    >
       <div className="results-heading">
-        <h2>Ближайшие мероприятия</h2>
+        <h2 id="results-title">Ближайшие мероприятия</h2>
         <p>Найдено: {result.total}</p>
       </div>
       {result.events.length === 0 ? (
@@ -26,8 +31,8 @@ export function EventList({
         </div>
       ) : (
         <div className="public-event-grid">
-          {result.events.map((event) => (
-            <EventCard event={event} key={event.id} analytics />
+          {result.events.map((event, index) => (
+            <EventCard event={event} key={event.id} variant={index} analytics />
           ))}
         </div>
       )}
@@ -42,6 +47,6 @@ export function EventList({
           )}
         </nav>
       )}
-    </div>
+    </section>
   );
 }

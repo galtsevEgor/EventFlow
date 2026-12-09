@@ -44,11 +44,8 @@ export function Organizations({
   const activeId = selected ?? list.data?.organizations[0]?.id;
   return (
     <section className="workspace">
-      <div className="section-heading">
-        <div>
-          <p className="eyebrow">Ваша команда</p>
-          <h1>Организации</h1>
-        </div>
+      <div className="section-heading workspace-heading">
+        <h1>Организации</h1>
         <Button
           onClick={() => {
             create.reset();
@@ -128,8 +125,8 @@ function Organization({ id }: { id: string }) {
   if (org.isPending) return <Loading />;
   if (org.error || !org.data) return <ErrorMessage error={org.error} />;
   return (
-    <section className="panel">
-      <div className="section-heading">
+    <section className="panel organization-panel">
+      <div className="section-heading organization-heading">
         <div>
           <h2>{org.data.name}</h2>
           <Badge>{roles[org.data.role]}</Badge>
@@ -147,56 +144,68 @@ function Organization({ id }: { id: string }) {
           </Button>
         )}
       </div>
-      <nav className="section-tabs" aria-label="Разделы организации">
-        {org.data.role !== 'STAFF' && (
+      <div className="organization-layout">
+        <nav className="section-tabs" aria-label="Разделы организации">
           <Button
-            variant={tab === 'analytics' ? 'primary' : 'secondary'}
-            onClick={() => setTab('analytics')}
+            variant="secondary"
+            aria-pressed={tab === 'events'}
+            onClick={() => setTab('events')}
           >
-            Аналитика продукта
+            Мероприятия
           </Button>
-        )}
-        {org.data.role !== 'STAFF' && (
-          <Button
-            variant={tab === 'orders' ? 'primary' : 'secondary'}
-            onClick={() => setTab('orders')}
-          >
-            Заказы
-          </Button>
-        )}
-        {org.data.role !== 'STAFF' && (
-          <Button
-            variant={tab === 'statistics' ? 'primary' : 'secondary'}
-            onClick={() => setTab('statistics')}
-          >
-            Статистика
-          </Button>
-        )}
-        <Button
-          variant={tab === 'events' ? 'primary' : 'secondary'}
-          onClick={() => setTab('events')}
-        >
-          Мероприятия
-        </Button>
-        {org.data.role === 'OWNER' && (
-          <Button variant={tab === 'team' ? 'primary' : 'secondary'} onClick={() => setTab('team')}>
-            Команда
-          </Button>
-        )}
-      </nav>
-      {tab === 'analytics' && org.data.role !== 'STAFF' ? (
-        <Suspense fallback={<Loading />}>
-          <ProductAnalytics key={id} id={id} />
-        </Suspense>
-      ) : tab === 'orders' && org.data.role !== 'STAFF' ? (
-        <OrderRefunds key={id} id={id} />
-      ) : tab === 'statistics' && org.data.role !== 'STAFF' ? (
-        <SalesStatistics key={id} id={id} />
-      ) : tab === 'team' && org.data.role === 'OWNER' ? (
-        <Team id={id} />
-      ) : (
-        <Events id={id} role={org.data.role} />
-      )}
+          {org.data.role !== 'STAFF' && (
+            <Button
+              variant="secondary"
+              aria-pressed={tab === 'orders'}
+              onClick={() => setTab('orders')}
+            >
+              Заказы
+            </Button>
+          )}
+          {org.data.role !== 'STAFF' && (
+            <Button
+              variant="secondary"
+              aria-pressed={tab === 'statistics'}
+              onClick={() => setTab('statistics')}
+            >
+              Статистика
+            </Button>
+          )}
+          {org.data.role !== 'STAFF' && (
+            <Button
+              variant="secondary"
+              aria-pressed={tab === 'analytics'}
+              onClick={() => setTab('analytics')}
+            >
+              Аналитика продукта
+            </Button>
+          )}
+          {org.data.role === 'OWNER' && (
+            <Button
+              variant="secondary"
+              aria-pressed={tab === 'team'}
+              onClick={() => setTab('team')}
+            >
+              Команда
+            </Button>
+          )}
+        </nav>
+        <div className="organization-content">
+          {tab === 'analytics' && org.data.role !== 'STAFF' ? (
+            <Suspense fallback={<Loading />}>
+              <ProductAnalytics key={id} id={id} />
+            </Suspense>
+          ) : tab === 'orders' && org.data.role !== 'STAFF' ? (
+            <OrderRefunds key={id} id={id} />
+          ) : tab === 'statistics' && org.data.role !== 'STAFF' ? (
+            <SalesStatistics key={id} id={id} />
+          ) : tab === 'team' && org.data.role === 'OWNER' ? (
+            <Team id={id} />
+          ) : (
+            <Events id={id} role={org.data.role} />
+          )}
+        </div>
+      </div>
       <Dialog
         open={editing}
         onOpenChange={setEditing}

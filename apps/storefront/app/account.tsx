@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { usePathname } from 'next/navigation';
 import { QueryClient, QueryClientProvider, useMutation, useQuery } from '@tanstack/react-query';
 import { AUTH_SESSION_POLL_INTERVAL_MS, createApiClient, unwrap } from '@eventflow/api-client';
 import { Alert, Button } from '@eventflow/ui';
@@ -25,7 +26,7 @@ function AccountControls({ returnTo }: { returnTo: string }) {
   });
   return (
     <nav className="account" aria-label="Аккаунт">
-      <a href="/organizer/">Организаторам ↗</a>
+      <a href="/organizer/">Организаторам</a>
       <div className="account-controls">
         {session.isPending ? (
           <span role="status">Загрузка…</span>
@@ -42,7 +43,7 @@ function AccountControls({ returnTo }: { returnTo: string }) {
           </>
         ) : (
           <a
-            className="account-sign-in"
+            className="account-login"
             href={`/api/v1/auth/login?returnTo=${encodeURIComponent(returnTo)}`}
           >
             Войти
@@ -56,7 +57,8 @@ function AccountControls({ returnTo }: { returnTo: string }) {
   );
 }
 
-export function Account({ returnTo = '/' }: { returnTo?: string } = {}) {
+export function Account() {
+  const returnTo = usePathname() ?? '/';
   const [client] = useState(
     () =>
       new QueryClient({

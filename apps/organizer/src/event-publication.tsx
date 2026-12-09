@@ -60,7 +60,7 @@ export function EventPublication({
   });
   const pending = publication && publication.commandVersion > publication.acknowledgedVersion;
   return (
-    <div aria-live="polite">
+    <div className="publication-status" aria-live="polite">
       <Badge>
         {publication?.state === 'FAILED'
           ? 'Публикация отклонена'

@@ -85,6 +85,10 @@ test(
       await buyer.keyboard.press('Space');
       await seat(3).click();
       await expect(buyer.getByText(/Выбрано: 2 ·/)).toBeVisible();
+      await buyer.getByRole('button', { name: 'Убрать место 3, ряд 1' }).click();
+      await expect(seat(3)).toHaveAttribute('aria-pressed', 'false');
+      await expect(buyer.getByText(/Выбрано: 1 ·/)).toBeVisible();
+      await seat(3).click();
       await buyer.getByRole('button', { name: 'План зала', exact: true }).click();
       mkdirSync('work/e22', { recursive: true });
       await canvas.screenshot({ path: 'work/e22/buyer-map.png' });
