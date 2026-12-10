@@ -205,6 +205,18 @@ function Selection({
             <RollingNumber value={formatPrice(total)} />
           </strong>
         </p>
+        <div className="reservation-perforation" aria-hidden="true" />
+        <svg
+          className="reservation-barcode"
+          viewBox="0 0 220 22"
+          preserveAspectRatio="none"
+          aria-hidden="true"
+        >
+          <path
+            fill="currentColor"
+            d="M0 0h4v22H0zm7 0h2v22H7zm12 0h5v22h-5zm8 0h1v22h-1zm11 0h3v22h-3zm6 0h2v22h-2zm14 0h6v22h-6zm9 0h2v22h-2zm13 0h3v22h-3zm6 0h1v22h-1zm10 0h5v22h-5zm8 0h2v22h-2zm13 0h4v22h-4zm7 0h2v22h-2zm12 0h6v22h-6zm9 0h2v22h-2zm14 0h3v22h-3zm6 0h2v22h-2zm11 0h5v22h-5zm8 0h1v22h-1zm11 0h4v22h-4zm7 0h3v22h-3z"
+          />
+        </svg>
         {pending && (
           <Alert>
             Сохранили запрос. Повторите его, чтобы узнать результат; новая бронь не создастся.

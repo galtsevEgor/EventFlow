@@ -8,7 +8,7 @@ import { isDemoMode } from './demo/data';
 import { SiteHeader } from './site-header';
 import { AnalyticsCollector } from './analytics';
 import { SmoothScrollProvider } from './components/smooth-scroll';
-import { StageSpotlight } from './components/stage-spotlight';
+import { FloatingDock } from './components/floating-dock';
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.PUBLIC_ORIGIN ?? 'http://127.0.0.1:18000'),
@@ -22,7 +22,6 @@ export default function RootLayout({ children }: { children: ReactNode }) {
     <html lang="ru">
       <body>
         <SmoothScrollProvider>
-          <StageSpotlight />
           <AnalyticsCollector />
           <a href="#page-content" className="skip-link">
             К содержанию
@@ -35,7 +34,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
             <div className="site-footer-brand">
               <span className="ef-brand-mark" aria-hidden="true" />
               <div>
-                <strong>EventFlow</strong>
+                <strong>EVENTFLOW</strong>
                 <span>Афиша, схема зала и электронные билеты</span>
               </div>
             </div>
@@ -45,6 +44,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
               <a href="/organizer/">Кабинет организатора</a>
             </nav>
           </footer>
+          <FloatingDock />
         </SmoothScrollProvider>
       </body>
     </html>

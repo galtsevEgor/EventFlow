@@ -52,31 +52,11 @@ function Trend({ report }: { report: AnalyticsReportData }) {
           ))}
         </select>
       </label>
-      <p>Янтарный — выбранный период; приглушённый — предыдущий период той же длины.</p>
+      <p>Чёрный — выбранный период; серый — предыдущий период той же длины.</p>
       <svg viewBox="0 0 620 180" role="img" aria-label={labels[metric] + ' по дням'}>
-        <defs>
-          <linearGradient id="ef-trend-grad" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#ffbe4f" />
-            <stop offset="100%" stopColor="#f5a623" stopOpacity="0.3" />
-          </linearGradient>
-        </defs>
-        <line
-          x1="10"
-          y1="50"
-          x2="610"
-          y2="50"
-          stroke="rgba(255,255,255,0.07)"
-          strokeDasharray="3 4"
-        />
-        <line
-          x1="10"
-          y1="105"
-          x2="610"
-          y2="105"
-          stroke="rgba(255,255,255,0.07)"
-          strokeDasharray="3 4"
-        />
-        <line x1="10" y1="160" x2="610" y2="160" stroke="rgba(255,255,255,0.12)" />
+        <line x1="10" y1="50" x2="610" y2="50" stroke="#d4cfc4" strokeDasharray="3 4" />
+        <line x1="10" y1="105" x2="610" y2="105" stroke="#d4cfc4" strokeDasharray="3 4" />
+        <line x1="10" y1="160" x2="610" y2="160" stroke="#111111" strokeWidth="1.5" />
         {series.map((item, i) => (
           <g key={item.date} onMouseEnter={() => setActive(i)} onMouseLeave={() => setActive(null)}>
             <rect
@@ -84,16 +64,16 @@ function Trend({ report }: { report: AnalyticsReportData }) {
               y={160 - (item.previous / max) * 140}
               width={Math.max(2, 270 / days)}
               height={(item.previous / max) * 140}
-              rx={3}
-              fill="rgba(255, 255, 255, 0.16)"
+              rx={0}
+              fill="#d4cfc4"
             />
             <rect
               x={(i * 600) / days + 10 + 280 / days}
               y={160 - (item.current / max) * 140}
               width={Math.max(2, 270 / days)}
               height={(item.current / max) * 140}
-              rx={3}
-              fill="url(#ef-trend-grad)"
+              rx={0}
+              fill={active === i ? '#e03e1a' : '#111111'}
             />
             <title>{item.date + ': ' + item.current + '; предыдущий ' + item.previous}</title>
           </g>

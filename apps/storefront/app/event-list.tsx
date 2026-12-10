@@ -33,7 +33,7 @@ export function EventList({
       ) : (
         <StaggerGroup className="public-event-grid">
           {result.events.map((event, index) => (
-            <StaggerItem key={event.id} className="event-grid-item">
+            <StaggerItem key={event.id} className={`event-grid-item editorial-span-${index % 6}`}>
               <EventCard event={event} variant={index} analytics />
             </StaggerItem>
           ))}

@@ -10,43 +10,50 @@
   display: grid;
   gap: 0.45rem;
   min-width: 9rem;
-  font-size: 13px;
+  font-family: var(--ef-mono);
+  font-size: 11px;
+  text-transform: uppercase;
   color: var(--ef-muted);
 }
 
 .product-filters select,
 .product-filters input,
 .product-trend select {
-  border: 1px solid var(--ef-control-border);
-  border-radius: 10px;
+  border: 1px solid var(--ef-ink);
   padding: 0.6rem 0.75rem;
   min-height: 42px;
-  background: #0b0b12;
+  background: #ffffff;
   color: var(--ef-ink);
+  font-family: var(--ef-font);
+  font-size: 14px;
 }
 
 .product-kpis {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  gap: 12px;
+  gap: 1px;
+  background: var(--ef-ink);
+  border: 1px solid var(--ef-ink);
 }
 
 .product-kpis > div {
-  padding: 16px;
-  border: 1px solid var(--ef-border);
-  background: #14141f;
-  border-radius: 12px;
+  padding: 14px 16px;
+  background: var(--ef-paper);
 }
 
 .product-kpis dt {
-  font-size: 13px;
+  font-family: var(--ef-mono);
+  font-size: 11px;
+  text-transform: uppercase;
   color: var(--ef-muted);
 }
 
 .product-kpis dd {
-  margin: 8px 0 0;
-  font-size: 24px;
-  font-weight: 750;
+  margin: 6px 0 0;
+  font-family: var(--ef-display);
+  font-size: 36px;
+  font-weight: 900;
+  line-height: 0.92;
   font-variant-numeric: tabular-nums;
   color: var(--ef-ink);
 }
@@ -54,7 +61,8 @@
 .product-kpis small {
   display: block;
   margin-top: 4px;
-  font-size: 12px;
+  font-family: var(--ef-mono);
+  font-size: 11px;
   font-weight: 500;
   color: var(--ef-muted);
 }
@@ -62,13 +70,15 @@
 .product-trend {
   margin: 1.75rem 0 0;
   padding: 18px;
-  border: 1px solid var(--ef-border);
-  border-radius: 14px;
-  background: #0c0c14;
+  border: 1px solid var(--ef-ink);
+  background: #ffffff;
 }
 
 .product-trend figcaption {
+  font-family: var(--ef-mono);
+  font-size: 12px;
   font-weight: 700;
+  text-transform: uppercase;
   margin-bottom: 1rem;
 }
 
@@ -81,6 +91,10 @@
   background: none;
   border: 0;
   text-decoration: underline;
-  color: var(--ef-brand-strong);
+  color: var(--ef-ink);
   cursor: pointer;
+}
+
+.product-trend table button:hover {
+  color: var(--ef-brand);
 }

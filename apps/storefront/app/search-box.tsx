@@ -129,11 +129,6 @@ export function SearchBox({ initialValue }: { initialValue: string }) {
           }
         }}
       />
-      {!query && (
-        <kbd className="search-kbd" aria-hidden="true">
-          ⌘K
-        </kbd>
-      )}
       {open && (
         <ul
           id={id + '-options'}

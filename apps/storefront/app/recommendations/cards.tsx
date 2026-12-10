@@ -9,7 +9,7 @@ const reasons = {
 };
 export function RecommendationCards({ items }: { items: RecommendationPage['items'] }) {
   return (
-    <div className="public-event-grid">
+    <div className="recommendations-grid">
       {items.map(({ event, reason }, index) => (
         <EventCard event={event} key={event.id} reason={reasons[reason]} variant={index} />
       ))}

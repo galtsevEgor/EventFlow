@@ -12,14 +12,13 @@
   flex-wrap: wrap;
   align-items: center;
   padding-bottom: 14px;
-  border-bottom: 1px solid var(--ef-border);
+  border-bottom: 1px solid var(--ef-ink);
 }
 
 .gate-shell section {
-  background: #101018;
-  border: 1px solid var(--ef-border);
-  border-radius: 18px;
-  box-shadow: var(--ef-shadow);
+  background: #ffffff;
+  border: 1px solid var(--ef-ink);
+  box-shadow: 5px 5px 0 var(--ef-ink);
   padding: 1.25rem;
   margin: 1.25rem 0;
 }
@@ -34,42 +33,43 @@
 .gate-event-list a {
   display: block;
   padding: 12px;
-  border: 1px solid var(--ef-border);
-  border-radius: 10px;
-  background: #0b0b12;
+  border: 1px solid var(--ef-ink);
+  background: var(--ef-paper);
   color: var(--ef-ink);
   text-decoration: none;
 }
 
 .gate-event-list a:hover {
-  border-color: var(--ef-border-glow);
+  background: var(--ef-ink);
+  color: var(--ef-paper);
 }
 
 .gate-notice {
   padding: 1rem;
-  border: 1px solid rgba(245, 166, 35, 0.3);
-  background: rgba(245, 166, 35, 0.1);
-  color: #ffdfa0;
-  border-radius: 12px;
+  border: 1px solid var(--ef-brand);
+  background: #fff7f5;
+  color: var(--ef-ink);
   line-height: 1.6;
 }
 
 .gate-connection {
   padding: 0.65rem 1rem;
-  border-radius: 10px;
+  border: 1px solid var(--ef-ink);
+  font-family: var(--ef-mono);
+  font-size: 12px;
   font-weight: 600;
 }
 
 .gate-connection.online {
-  border: 1px solid rgba(34, 211, 165, 0.35);
-  background: rgba(34, 211, 165, 0.12);
-  color: #5ef2c9;
+  border-color: #178a4e;
+  background: #e6f4ec;
+  color: #0e5f34;
 }
 
 .gate-connection.offline {
-  border: 1px solid rgba(245, 166, 35, 0.35);
-  background: rgba(245, 166, 35, 0.12);
-  color: #ffcf75;
+  border-color: var(--ef-brand);
+  background: #fff7f5;
+  color: var(--ef-brand);
 }
 
 .gate-actions {
@@ -87,9 +87,8 @@
 .gate-result {
   padding: 1rem;
   margin: 0.75rem 0;
-  border: 1px solid var(--ef-border);
-  border-radius: 12px;
-  background: #14141f;
+  border: 1px solid var(--ef-ink);
+  background: var(--ef-paper);
 }
 
 .gate-result small {
@@ -99,21 +98,21 @@
 }
 
 .gate-result.confirmed {
-  border-color: rgba(34, 211, 165, 0.38);
-  background: rgba(34, 211, 165, 0.14);
-  color: #5ef2c9;
+  border-color: #178a4e;
+  background: #e6f4ec;
+  color: #0e5f34;
 }
 
 .gate-result.conflict {
-  border-color: rgba(255, 90, 60, 0.38);
-  background: rgba(255, 90, 60, 0.14);
-  color: #ffb2a3;
+  border-color: var(--ef-brand);
+  background: #fff7f5;
+  color: var(--ef-brand-strong);
 }
 
 .gate-result.pending {
-  border-color: rgba(245, 166, 35, 0.38);
-  background: rgba(245, 166, 35, 0.12);
-  color: #ffcf75;
+  border-color: var(--ef-ink);
+  background: var(--ef-stone);
+  color: var(--ef-ink);
 }
 
 .gate-shell button {
@@ -132,8 +131,5 @@
   }
   .gate-shell section {
     padding: 1rem;
-  }
-  .gate-header .brand {
-    font-size: 1.25rem;
   }
 }

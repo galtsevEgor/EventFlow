@@ -1,7 +1,6 @@
 import Link from 'next/link';
 import { ArrowUpRight, MapPin } from 'lucide-react';
 import type { Schemas } from '@eventflow/api-client';
-import { SpotlightCard } from '@eventflow/ui/motion';
 import { formatEventDateTime, formatPrice } from './format';
 
 export function EventCard({
@@ -15,33 +14,35 @@ export function EventCard({
   analytics?: boolean;
   variant?: number;
 }) {
+  const indexLabel = `№ ${String(variant + 1).padStart(2, '0')}`;
   return (
-    <SpotlightCard className="event-spotlight-wrap">
-      <article
-        className="public-event-card"
-        aria-label={event.title}
-        data-analytics-event={analytics ? event.id : undefined}
-      >
-        <Link href={'/events/' + event.id} className="event-link">
-          <div className={`event-poster poster-${variant % 3}`}>
-            {event.coverId && (
-              <img
-                src={'/api/v1/covers/' + event.coverId}
-                alt=""
-                loading="lazy"
-                width={1200}
-                height={800}
-              />
-            )}
-            <div className="card-content">
-              <p className="card-city">
-                <MapPin size={13} strokeWidth={2} aria-hidden="true" />
-                {event.city}
-              </p>
-              <h3>{event.title}</h3>
-              {reason && <p className="recommendation-reason">{reason}</p>}
-            </div>
-          </div>
+    <article
+      className={`public-event-card editorial-${variant % 6}`}
+      aria-label={event.title}
+      data-analytics-event={analytics ? event.id : undefined}
+    >
+      <Link href={'/events/' + event.id} className="event-link">
+        <div className="event-card-top">
+          <span className="event-index">{indexLabel}</span>
+          <span className="card-city">
+            <MapPin size={12} strokeWidth={2.1} aria-hidden="true" />
+            {event.city}
+          </span>
+        </div>
+        <div className="event-poster">
+          {event.coverId && (
+            <img
+              src={'/api/v1/covers/' + event.coverId}
+              alt=""
+              loading={variant < 6 ? 'eager' : 'lazy'}
+              width={1200}
+              height={800}
+            />
+          )}
+        </div>
+        <div className="card-content">
+          <h3>{event.title}</h3>
+          {reason && <p className="recommendation-reason">{reason}</p>}
           <div className="event-stub">
             <time dateTime={event.startsAt}>
               {formatEventDateTime(event.startsAt, event.timeZone)}
@@ -53,8 +54,8 @@ export function EventCard({
               </span>
             </div>
           </div>
-        </Link>
-      </article>
-    </SpotlightCard>
+        </div>
+      </Link>
+    </article>
   );
 }

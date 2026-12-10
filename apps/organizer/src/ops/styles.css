@@ -6,10 +6,10 @@
 
 .ops-console > .ops-heading {
   margin: 20px 0 0;
-  padding: clamp(18px, 3vw, 30px);
-  border: 1px solid var(--ef-border);
-  border-radius: 18px;
-  background: #101018;
+  padding: clamp(18px, 3vw, 28px);
+  border: 1px solid var(--ef-ink);
+  background: #ffffff;
+  box-shadow: 5px 5px 0 var(--ef-ink);
 }
 
 .ops-heading {
@@ -28,40 +28,45 @@
 .ops-sources {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
+  gap: 1px;
+  background: var(--ef-ink);
+  border: 1px solid var(--ef-ink);
 }
 
 .ops-source {
   display: grid;
-  gap: 10px;
-  padding: 18px;
+  gap: 8px;
+  padding: 16px;
   text-align: left;
   font: inherit;
   color: var(--ef-ink);
-  background: #101018;
-  border: 1px solid var(--ef-border);
-  border-radius: 16px;
+  background: #ffffff;
+  border: 0;
   cursor: pointer;
 }
 
 .ops-source--selected {
-  border-color: rgba(245, 166, 35, 0.5);
-  background: rgba(245, 166, 35, 0.1);
+  background: var(--ef-ink);
+  color: var(--ef-paper);
 }
 
 .ops-source:not(.ops-source--selected):hover {
-  background: #161622;
-  border-color: var(--ef-control-border);
+  background: var(--ef-stone);
 }
 
 .ops-source span {
-  font-size: 13px;
+  font-family: var(--ef-mono);
+  font-size: 12px;
   color: var(--ef-muted);
+}
+
+.ops-source--selected span {
+  color: #dcd8ce;
 }
 
 .ops-source:focus-visible {
   outline: 2px solid var(--ef-focus);
-  outline-offset: 3px;
+  outline-offset: 2px;
 }
 
 .ops-filters {
@@ -80,9 +85,8 @@
 
 .ops-table-scroll {
   overflow-x: auto;
-  border: 1px solid var(--ef-border);
-  border-radius: 16px;
-  background: #101018;
+  border: 1px solid var(--ef-ink);
+  background: #ffffff;
 }
 
 .ops-table {
@@ -94,19 +98,23 @@
 .ops-table caption {
   text-align: left;
   padding: 16px;
-  font-weight: 700;
+  font-family: var(--ef-display);
+  font-size: 24px;
+  text-transform: uppercase;
 }
 
 .ops-table th,
 .ops-table td {
-  padding: 14px 16px;
+  padding: 12px 14px;
   vertical-align: top;
   border-top: 1px solid var(--ef-border);
 }
 
 .ops-table th {
-  background: #14141f;
-  font-size: 12px;
+  background: var(--ef-stone);
+  font-family: var(--ef-mono);
+  font-size: 11px;
+  text-transform: uppercase;
   color: var(--ef-muted);
 }
 
@@ -133,8 +141,10 @@
 }
 
 .ops-facts dt {
+  font-family: var(--ef-mono);
   color: var(--ef-muted);
-  font-size: 13px;
+  font-size: 11px;
+  text-transform: uppercase;
 }
 
 .ops-facts dd {
@@ -145,7 +155,7 @@
 .ops-case > section {
   margin-top: 24px;
   padding-top: 20px;
-  border-top: 1px solid var(--ef-border);
+  border-top: 1px solid var(--ef-ink);
 }
 
 .ops-audit {
@@ -154,11 +164,10 @@
 }
 
 .ops-audit li {
-  border: 1px solid var(--ef-border);
-  border-radius: 12px;
-  background: #0d0d16;
+  border: 1px solid var(--ef-ink);
+  background: var(--ef-paper);
   padding: 12px 16px;
-  margin-bottom: 12px;
+  margin-bottom: 10px;
   overflow-wrap: anywhere;
 }
 

@@ -24,33 +24,14 @@ function SalesChart({ series, currency }: Pick<Report, 'series' | 'currency'>) {
         <p>В этом периоде нет подтверждённых продаж.</p>
       ) : (
         <svg viewBox="0 0 600 150" role="img" aria-label="Сумма подтверждённых продаж по дням">
-          <defs>
-            <linearGradient id="ef-revenue-grad" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#ffbe4f" />
-              <stop offset="100%" stopColor="#f5a623" stopOpacity="0.25" />
-            </linearGradient>
-          </defs>
-          <line
-            x1="0"
-            y1="40"
-            x2="600"
-            y2="40"
-            stroke="rgba(255,255,255,0.07)"
-            strokeDasharray="3 4"
-          />
-          <line
-            x1="0"
-            y1="90"
-            x2="600"
-            y2="90"
-            stroke="rgba(255,255,255,0.07)"
-            strokeDasharray="3 4"
-          />
-          <line x1="0" y1="140" x2="600" y2="140" stroke="rgba(255,255,255,0.12)" />
+          <line x1="0" y1="40" x2="600" y2="40" stroke="#d4cfc4" strokeDasharray="3 4" />
+          <line x1="0" y1="90" x2="600" y2="90" stroke="#d4cfc4" strokeDasharray="3 4" />
+          <line x1="0" y1="140" x2="600" y2="140" stroke="#111111" strokeWidth="1.5" />
           {series.map((day, index) => {
             const height = (130 * day.revenueMinor) / maximum;
             const slot = 600 / series.length;
             const barWidth = Math.max(2, slot - 6);
+            const isPeak = day.revenueMinor === maximum;
             return (
               <rect
                 key={day.date}
@@ -58,8 +39,8 @@ function SalesChart({ series, currency }: Pick<Report, 'series' | 'currency'>) {
                 y={140 - height}
                 width={barWidth}
                 height={height}
-                rx={4}
-                fill="url(#ef-revenue-grad)"
+                rx={0}
+                fill={isPeak ? '#e03e1a' : '#111111'}
               >
                 <title>
                   {day.date} · {formatMoney(day.revenueMinor, currency)} · заказов{' '}

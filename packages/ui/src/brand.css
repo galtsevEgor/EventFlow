@@ -1,39 +1,43 @@
-@import '@fontsource-variable/inter';
+@import '@fontsource-variable/sofia-sans-extra-condensed';
+@import '@fontsource-variable/manrope';
+@import '@fontsource/ibm-plex-mono/400.css';
+@import '@fontsource/ibm-plex-mono/500.css';
+@import '@fontsource/ibm-plex-mono/600.css';
 
 :root {
-  --site-font: 'Inter Variable', 'Segoe UI', system-ui, sans-serif;
-  --site-ink: var(--ef-ink, #f5f2eb);
-  --site-muted: var(--ef-muted, #a19bb0);
-  --site-paper: var(--ef-paper, #0a0a0f);
-  --site-panel: var(--ef-surface, #111119);
-  --site-line: var(--ef-border, rgba(255, 255, 255, 0.09));
-  --site-dark: var(--ef-night, #07070b);
-  --site-dark-muted: #b8b1c7;
-  --site-accent: var(--ef-accent, #f5a623);
-  --site-accent-hover: #ffbe4f;
-  --site-link: var(--ef-brand-strong, #ffbe4f);
-  --site-tint: var(--ef-brand-soft, rgba(245, 166, 35, 0.14));
-  --site-focus: var(--ef-focus, #ffbe4f);
-  --site-radius: var(--ef-radius, 16px);
-  --site-shadow: var(--ef-shadow, 0 20px 54px rgba(0, 0, 0, 0.55));
-  --site-motion: var(--ef-motion-quick, 180ms) var(--ef-motion-ease, cubic-bezier(0.22, 1, 0.36, 1));
+  --ef-display: 'Sofia Sans Extra Condensed Variable', 'Arial Narrow', sans-serif;
+  --ef-font: 'Manrope Variable', 'Segoe UI', system-ui, sans-serif;
+  --ef-mono: 'IBM Plex Mono', ui-monospace, 'Cascadia Mono', monospace;
+  --site-font: var(--ef-font);
+  --site-ink: var(--ef-ink, #111111);
+  --site-muted: var(--ef-muted, #57544e);
+  --site-paper: var(--ef-paper, #f5f3ee);
+  --site-panel: var(--ef-stone, #eae7e0);
+  --site-line: var(--ef-border, #d4cfc4);
+  --site-dark: var(--ef-stage, #0a0a0a);
+  --site-dark-muted: #9e9b93;
+  --site-accent: var(--ef-brand, #e03e1a);
+  --site-accent-hover: #111111;
+  --site-link: var(--ef-brand-strong, #c73212);
+  --site-tint: var(--ef-brand-soft, rgba(224, 62, 26, 0.1));
+  --site-focus: var(--ef-focus, #e03e1a);
+  --site-radius: var(--ef-radius, 0px);
+  --site-shadow: var(--ef-shadow, 5px 5px 0 #111111);
+  --site-motion: var(--ef-motion-quick, 140ms) var(--ef-motion-ease, cubic-bezier(0.22, 1, 0.36, 1));
 }
 
 .ef-brand-mark {
+  position: relative;
   display: block;
   flex: none;
-  width: 32px;
-  height: 26px;
-  border-radius: 6px;
-  background:
-    linear-gradient(112deg, transparent 52%, rgba(255, 248, 232, 0.85) 53% 60%, transparent 61%),
-    linear-gradient(135deg, #ffca63 0%, #f5a623 55%, #d97706 100%);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.45),
-    0 4px 14px rgba(245, 166, 35, 0.28);
-  mask-image:
-    radial-gradient(circle at 0 50%, transparent 3.2px, #000 3.7px),
-    radial-gradient(circle at 100% 50%, transparent 3.2px, #000 3.7px);
-  mask-composite: intersect;
-  transform: rotate(-7deg);
+  width: 16px;
+  height: 16px;
+  background: #111111;
+}
+
+.ef-brand-mark::after {
+  content: '';
+  position: absolute;
+  inset: 4px;
+  background: #e03e1a;
 }

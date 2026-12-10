@@ -3,6 +3,8 @@ import { Search, SlidersHorizontal } from 'lucide-react';
 import { ApiRequestError, type Schemas } from '@eventflow/api-client';
 import { AgendaDates } from './agenda';
 import { listEvents, type Search as SearchQuery } from './catalog-api';
+import { EventMarquee } from './components/event-marquee';
+import { HeroParallax } from './components/hero-parallax';
 import { HeroHeadline } from './components/hero-reveal';
 import { EventList } from './event-list';
 import { FeaturedEvents } from './featured-events';
@@ -67,24 +69,24 @@ export default async function Home({ searchParams }: { searchParams: Promise<Sea
           {filters}
         </section>
       ) : (
-        <section
+        <HeroParallax
           className={featured.length ? 'catalog-hero' : 'catalog-hero catalog-hero--empty'}
-          aria-labelledby="headline"
+          ariaLabelledby="headline"
         >
+          <div className="hero-headline-layer">
+            <HeroHeadline id="headline">Афиша мероприятий</HeroHeadline>
+          </div>
+          {featured.length > 0 && <FeaturedEvents events={featured} searchProof={searchProof} />}
           <div className="hero-copy">
-            <HeroHeadline id="headline">
-              Планы <br />
-              на вечер
-            </HeroHeadline>
             <p className="intro">
-              Концерты, плёночное кино и камерный театр с выбором мест в зале.
+              Концерты, 35-мм кинопоказы и камерная сцена с чтением зала до последнего кресла.
             </p>
             {filters}
             {result && <AgendaDates events={result.events} />}
           </div>
-          {featured.length > 0 && <FeaturedEvents events={featured} searchProof={searchProof} />}
-        </section>
+        </HeroParallax>
       )}
+      {!hasFilters && result && result.events.length > 0 && <EventMarquee events={result.events} />}
       {limited && (
         <p role="status" className="search-notice">
           Сейчас доступен упрощённый поиск по названию и описанию. Фильтры продолжают работать.
@@ -115,9 +117,15 @@ function CatalogFilters({
   ).length;
   const showFilters = Boolean(filterCount || (value('sort') && value('sort') !== 'date'));
   return (
-    <form action="/" method="get" className="catalog-filters" aria-label="Фильтры мероприятий">
+    <form
+      action="/"
+      method="get"
+      className="catalog-filters"
+      id="catalog-filters"
+      aria-label="Фильтры мероприятий"
+    >
       <div className="search-ticket">
-        <Search size={18} strokeWidth={2} className="search-icon" aria-hidden="true" />
+        <Search size={17} strokeWidth={2.2} className="search-icon" aria-hidden="true" />
         {enhanced ? (
           <SearchBox initialValue={value('q')} key={value('q')} />
         ) : (
@@ -139,7 +147,7 @@ function CatalogFilters({
       {value('pageSize') && <input type="hidden" name="pageSize" value={value('pageSize')} />}
       <details className="catalog-filter-drawer" open={showFilters}>
         <summary>
-          <SlidersHorizontal size={15} strokeWidth={2} aria-hidden="true" />
+          <SlidersHorizontal size={14} strokeWidth={2.2} aria-hidden="true" />
           Фильтры{filterCount > 0 && <span>{filterCount}</span>}
         </summary>
         <div className="catalog-filter-fields">

@@ -1,6 +1,6 @@
 import type { MapSeat, VenueMapViewProps } from './types.js';
 
-const colors = [0xf5a623, 0x22d3a5, 0x38bdf8, 0xff5a3c, 0xa78bfa, 0xf472b6];
+const colors = [0xe03e1a, 0xf5f3ee, 0x8d97ad, 0x1646f5, 0xd9a441, 0x178a4e];
 export const stateLabels: Record<MapSeat['state'], string> = {
   AVAILABLE: 'Доступно',
   HELD: 'Временно забронировано',
