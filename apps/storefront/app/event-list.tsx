@@ -4,6 +4,16 @@ import { StaggerGroup, StaggerItem } from '@eventflow/ui/motion';
 import { pageLink, type Search } from './catalog-api';
 import { EventCard } from './event-card';
 
+function gridItemClass(index: number, totalVisible: number): string {
+  if (index === 0) {
+    return totalVisible === 1
+      ? 'event-grid-item event-grid-item--full'
+      : 'event-grid-item event-grid-item--lead';
+  }
+  if (index === 1) return 'event-grid-item event-grid-item--side';
+  return 'event-grid-item event-grid-item--half';
+}
+
 export function EventList({
   result,
   search,
@@ -33,8 +43,12 @@ export function EventList({
       ) : (
         <StaggerGroup className="public-event-grid">
           {result.events.map((event, index) => (
-            <StaggerItem key={event.id} className={`event-grid-item editorial-span-${index % 6}`}>
-              <EventCard event={event} variant={index} analytics />
+            <StaggerItem key={event.id} className={gridItemClass(index, result.events.length)}>
+              <EventCard
+                event={event}
+                featured={index === 0 && result.events.length > 1}
+                analytics
+              />
             </StaggerItem>
           ))}
         </StaggerGroup>

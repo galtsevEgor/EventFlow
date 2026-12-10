@@ -12,64 +12,66 @@
   flex-wrap: wrap;
   align-items: center;
   padding-bottom: 14px;
-  border-bottom: 1px solid var(--ef-ink);
+  border-bottom: 1px solid var(--ef-border);
 }
 
 .gate-shell section {
   background: #ffffff;
-  border: 1px solid var(--ef-ink);
-  box-shadow: 5px 5px 0 var(--ef-ink);
-  padding: 1.25rem;
+  border-radius: 18px;
+  border: 1px solid var(--ef-border);
+  box-shadow: var(--ef-shadow);
+  padding: 1.35rem;
   margin: 1.25rem 0;
 }
 
 .gate-event-list {
   display: grid;
-  gap: 8px;
+  gap: 10px;
   list-style: none;
   padding: 0;
 }
 
 .gate-event-list a {
   display: block;
-  padding: 12px;
-  border: 1px solid var(--ef-ink);
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--ef-border);
   background: var(--ef-paper);
   color: var(--ef-ink);
   text-decoration: none;
 }
 
 .gate-event-list a:hover {
-  background: var(--ef-ink);
-  color: var(--ef-paper);
+  background: var(--ef-stone);
 }
 
 .gate-notice {
   padding: 1rem;
-  border: 1px solid var(--ef-brand);
-  background: #fff7f5;
+  border-radius: 14px;
+  border: 1px solid rgba(201, 77, 47, 0.3);
+  background: #fdf6f3;
   color: var(--ef-ink);
   line-height: 1.6;
 }
 
 .gate-connection {
   padding: 0.65rem 1rem;
-  border: 1px solid var(--ef-ink);
-  font-family: var(--ef-mono);
-  font-size: 12px;
+  border-radius: 10px;
+  border: 1px solid var(--ef-border);
+  font-size: 12.5px;
   font-weight: 600;
 }
 
 .gate-connection.online {
-  border-color: #178a4e;
-  background: #e6f4ec;
-  color: #0e5f34;
+  border-color: rgba(31, 122, 77, 0.35);
+  background: #e7f4ed;
+  color: #165e3b;
 }
 
 .gate-connection.offline {
-  border-color: var(--ef-brand);
-  background: #fff7f5;
-  color: var(--ef-brand);
+  border-color: rgba(201, 77, 47, 0.35);
+  background: #fdf6f3;
+  color: var(--ef-brand-strong);
 }
 
 .gate-actions {
@@ -87,7 +89,8 @@
 .gate-result {
   padding: 1rem;
   margin: 0.75rem 0;
-  border: 1px solid var(--ef-ink);
+  border-radius: 14px;
+  border: 1px solid var(--ef-border);
   background: var(--ef-paper);
 }
 
@@ -98,19 +101,19 @@
 }
 
 .gate-result.confirmed {
-  border-color: #178a4e;
-  background: #e6f4ec;
-  color: #0e5f34;
+  border-color: rgba(31, 122, 77, 0.35);
+  background: #e7f4ed;
+  color: #165e3b;
 }
 
 .gate-result.conflict {
-  border-color: var(--ef-brand);
-  background: #fff7f5;
+  border-color: rgba(201, 77, 47, 0.35);
+  background: #fdf6f3;
   color: var(--ef-brand-strong);
 }
 
 .gate-result.pending {
-  border-color: var(--ef-ink);
+  border-color: var(--ef-border);
   background: var(--ef-stone);
   color: var(--ef-ink);
 }

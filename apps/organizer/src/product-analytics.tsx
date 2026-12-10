@@ -54,9 +54,9 @@ function Trend({ report }: { report: AnalyticsReportData }) {
       </label>
       <p>Чёрный — выбранный период; серый — предыдущий период той же длины.</p>
       <svg viewBox="0 0 620 180" role="img" aria-label={labels[metric] + ' по дням'}>
-        <line x1="10" y1="50" x2="610" y2="50" stroke="#d4cfc4" strokeDasharray="3 4" />
-        <line x1="10" y1="105" x2="610" y2="105" stroke="#d4cfc4" strokeDasharray="3 4" />
-        <line x1="10" y1="160" x2="610" y2="160" stroke="#111111" strokeWidth="1.5" />
+        <line x1="10" y1="50" x2="610" y2="50" stroke="#e5e0d8" strokeDasharray="3 4" />
+        <line x1="10" y1="105" x2="610" y2="105" stroke="#e5e0d8" strokeDasharray="3 4" />
+        <line x1="10" y1="160" x2="610" y2="160" stroke="#cfc9be" strokeWidth="1.5" />
         {series.map((item, i) => (
           <g key={item.date} onMouseEnter={() => setActive(i)} onMouseLeave={() => setActive(null)}>
             <rect
@@ -64,16 +64,16 @@ function Trend({ report }: { report: AnalyticsReportData }) {
               y={160 - (item.previous / max) * 140}
               width={Math.max(2, 270 / days)}
               height={(item.previous / max) * 140}
-              rx={0}
-              fill="#d4cfc4"
+              rx={4}
+              fill="#d8d2c7"
             />
             <rect
               x={(i * 600) / days + 10 + 280 / days}
               y={160 - (item.current / max) * 140}
               width={Math.max(2, 270 / days)}
               height={(item.current / max) * 140}
-              rx={0}
-              fill={active === i ? '#e03e1a' : '#111111'}
+              rx={4}
+              fill={active === i ? '#c94d2f' : '#2c2a27'}
             />
             <title>{item.date + ': ' + item.current + '; предыдущий ' + item.previous}</title>
           </g>

@@ -1,38 +1,44 @@
 :root {
   color-scheme: light;
-  --ef-display: 'Sofia Sans Extra Condensed Variable', 'Arial Narrow', sans-serif;
+  --ef-display: 'Lora Variable', Georgia, 'Times New Roman', serif;
   --ef-font: 'Manrope Variable', 'Segoe UI', system-ui, sans-serif;
   --ef-mono: 'IBM Plex Mono', ui-monospace, 'Cascadia Mono', monospace;
-  --ef-void: #0a0a0a;
-  --ef-stage: #0a0a0a;
-  --ef-paper: #f5f3ee;
-  --ef-stone: #eae7e0;
+  --ef-void: #1a1917;
+  --ef-stage: #1a1917;
+  --ef-paper: #f7f5f0;
+  --ef-stone: #eeebe4;
   --ef-surface: #ffffff;
   --ef-raised: #ffffff;
-  --ef-glass: rgba(245, 243, 238, 0.94);
-  --ef-ink: #111111;
-  --ef-muted: #57544e;
-  --ef-brand: #e03e1a;
-  --ef-brand-strong: #c73212;
+  --ef-glass: rgba(247, 245, 240, 0.84);
+  --ef-ink: #181715;
+  --ef-muted: #66615a;
+  --ef-brand: #c94d2f;
+  --ef-brand-strong: #af3f24;
   --ef-brand-ink: #ffffff;
-  --ef-brand-soft: rgba(224, 62, 26, 0.1);
-  --ef-accent: #e03e1a;
-  --ef-cobalt: #1646f5;
-  --ef-coral: #e03e1a;
-  --ef-emerald: #178a4e;
-  --ef-night: #0a0a0a;
-  --ef-border: #d4cfc4;
-  --ef-control-border: #111111;
-  --ef-border-glow: #111111;
-  --ef-focus: #e03e1a;
-  --ef-radius: 0px;
-  --ef-shadow: 5px 5px 0 #111111;
-  --ef-motion-quick: 140ms;
-  --ef-motion-base: 220ms;
-  --ef-motion-image: 340ms;
+  --ef-brand-soft: rgba(201, 77, 47, 0.1);
+  --ef-accent: #c94d2f;
+  --ef-coral: #c94d2f;
+  --ef-emerald: #1f7a4d;
+  --ef-amber: #c78b2a;
+  --ef-night: #1a1917;
+  --ef-border: rgba(24, 23, 21, 0.1);
+  --ef-border-strong: rgba(24, 23, 21, 0.18);
+  --ef-control-border: rgba(24, 23, 21, 0.14);
+  --ef-border-glow: rgba(201, 77, 47, 0.45);
+  --ef-focus: #c94d2f;
+  --ef-radius-xs: 8px;
+  --ef-radius-sm: 10px;
+  --ef-radius: 14px;
+  --ef-radius-lg: 20px;
+  --ef-shadow-sm: 0 1px 2px rgba(24, 23, 21, 0.04), 0 4px 12px rgba(24, 23, 21, 0.04);
+  --ef-shadow: 0 2px 6px rgba(24, 23, 21, 0.04), 0 14px 34px rgba(24, 23, 21, 0.07);
+  --ef-shadow-lg: 0 8px 24px rgba(24, 23, 21, 0.07), 0 28px 60px rgba(24, 23, 21, 0.11);
+  --ef-motion-quick: 180ms;
+  --ef-motion-base: 240ms;
+  --ef-motion-image: 420ms;
   --ef-motion-ease: cubic-bezier(0.22, 1, 0.36, 1);
   --ef-dialog-offset: 8px;
-  scrollbar-color: #111111 transparent;
+  scrollbar-color: rgba(24, 23, 21, 0.28) transparent;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -44,8 +50,8 @@
 }
 
 ::selection {
-  background: var(--ef-ink);
-  color: var(--ef-paper);
+  background: var(--ef-brand);
+  color: #ffffff;
 }
 
 :where(a, button, input, select, textarea, summary) {
@@ -67,27 +73,29 @@
   justify-content: center;
   gap: 8px;
   font: inherit;
-  font-size: 13px;
-  font-weight: 700;
-  letter-spacing: 0.02em;
-  border: 1px solid var(--ef-ink);
-  padding: 10px 16px;
-  border-radius: var(--ef-radius);
+  font-size: 13.5px;
+  font-weight: 600;
+  letter-spacing: 0;
+  border: 1px solid transparent;
+  padding: 10px 18px;
+  border-radius: var(--ef-radius-sm);
   cursor: pointer;
   background: var(--ef-brand);
   color: var(--ef-brand-ink);
   min-height: 44px;
+  box-shadow: var(--ef-shadow-sm);
 }
 
 .ef-button:where(:not(:disabled)):hover {
-  background: var(--ef-ink);
-  color: var(--ef-paper);
+  background: var(--ef-brand-strong);
+  color: #ffffff;
 }
 
 .ef-button:disabled {
   background: var(--ef-stone);
   border-color: var(--ef-border);
   color: var(--ef-muted);
+  box-shadow: none;
   cursor: not-allowed;
 }
 
@@ -95,18 +103,20 @@
   color: var(--ef-ink);
   background: var(--ef-surface);
   border-color: var(--ef-control-border);
+  box-shadow: var(--ef-shadow-sm);
 }
 
 .ef-button--secondary:where(:not(:disabled)):hover {
-  background: var(--ef-ink);
-  border-color: var(--ef-ink);
-  color: var(--ef-paper);
+  background: var(--ef-stone);
+  border-color: var(--ef-border-strong);
+  color: var(--ef-ink);
 }
 
 .ef-button--danger {
-  color: var(--ef-brand);
+  color: var(--ef-brand-strong);
   background: var(--ef-surface);
-  border-color: var(--ef-brand);
+  border-color: rgba(201, 77, 47, 0.35);
+  box-shadow: none;
 }
 
 .ef-button--danger:where(:not(:disabled)):hover {
@@ -139,22 +149,26 @@
 .ef-map-modes {
   display: inline-flex;
   flex-wrap: wrap;
-  gap: 0;
-  border: 1px solid #353535;
-  background: #141414;
+  gap: 3px;
+  padding: 3px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.06);
 }
 
 .ef-map-modes .ef-button {
   border: 0;
+  border-radius: 7px;
   background: transparent;
-  color: #b7b3aa;
+  color: #bab4a9;
   padding-inline: 14px;
-  min-height: 40px;
+  min-height: 38px;
+  box-shadow: none;
 }
 
 .ef-map-modes .ef-button:hover {
   color: #ffffff;
-  background: #1f1f1f;
+  background: rgba(255, 255, 255, 0.1);
 }
 
 .ef-map-modes .ef-button[aria-pressed='true'] {
@@ -163,44 +177,47 @@
 }
 
 .ef-map-toolbar .ef-button--secondary {
-  background: #141414;
-  color: #f5f3ee;
-  border-color: #353535;
+  background: rgba(255, 255, 255, 0.08);
+  color: #f4f1eb;
+  border-color: rgba(255, 255, 255, 0.14);
+  border-radius: 10px;
+  box-shadow: none;
 }
 
 .ef-map-toolbar .ef-button--secondary:where(:not(:disabled)):hover {
-  background: #ffffff;
-  color: #111111;
-  border-color: #ffffff;
+  background: rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+  border-color: rgba(255, 255, 255, 0.24);
 }
 
 .ef-map-hint {
   display: flex;
   align-items: center;
-  min-height: 2.2em;
-  margin: 10px 0 6px;
-  padding: 8px 12px;
-  border: 1px solid #2a2a2a;
-  background: #121212;
-  color: #9e9b93;
-  font-family: var(--ef-mono);
-  font-size: 12px;
+  min-height: 2.4em;
+  margin: 12px 0 8px;
+  padding: 9px 14px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.05);
+  color: #bab4a9;
+  font-family: var(--ef-font);
+  font-size: 13px;
 }
 
 .ef-map-hint[data-seat-preview] {
-  background: #181818;
-  border-color: var(--ef-brand);
-  color: #f5f3ee;
+  background: rgba(201, 77, 47, 0.14);
+  border-color: rgba(201, 77, 47, 0.65);
+  color: #ffffff;
 }
 
 .ef-field {
   display: grid;
-  gap: 7px;
-  font-family: var(--ef-mono);
-  font-size: 11px;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
+  gap: 6px;
+  font-family: var(--ef-font);
+  font-size: 12.5px;
   font-weight: 600;
+  letter-spacing: normal;
+  text-transform: none;
   color: var(--ef-muted);
   margin-bottom: 16px;
 }
@@ -210,9 +227,9 @@
 .ef-field textarea {
   width: 100%;
   min-width: 0;
-  padding: 11px 13px;
-  border: 1px solid var(--ef-ink);
-  border-radius: 0;
+  padding: 10px 13px;
+  border: 1px solid var(--ef-control-border);
+  border-radius: var(--ef-radius-sm);
   font-family: var(--ef-font);
   font-size: 15px;
   font-weight: 500;
@@ -228,31 +245,35 @@
 }
 
 .ef-field :is(input, select, textarea):where(:not([aria-invalid='true'])):focus {
-  outline: 2px solid var(--ef-brand);
-  outline-offset: 2px;
+  outline: none;
+  border-color: var(--ef-brand);
+  box-shadow: 0 0 0 3px var(--ef-brand-soft);
 }
 
 .ef-field-error {
-  color: var(--ef-brand);
+  color: var(--ef-brand-strong);
   font-size: 12px;
   text-transform: none;
   letter-spacing: normal;
 }
 
 .ef-alert {
-  color: var(--ef-ink);
-  background: #ffffff;
+  color: #6b2413;
+  background: #fdf4f1;
   padding: 14px 16px;
-  border: 1px solid var(--ef-brand);
-  box-shadow: 4px 4px 0 var(--ef-brand);
+  border: 1px solid rgba(201, 77, 47, 0.28);
+  border-radius: var(--ef-radius);
+  box-shadow: none;
   margin: 12px 0;
   overflow-wrap: anywhere;
 }
 
 .ef-empty {
   padding: 28px;
-  border: 1px solid var(--ef-ink);
+  border: 1px solid var(--ef-border);
+  border-radius: var(--ef-radius);
   background: var(--ef-surface);
+  box-shadow: var(--ef-shadow-sm);
 }
 
 .ef-empty h3 {
@@ -270,27 +291,28 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 4px 9px;
-  border-radius: 0;
-  border: 1px solid var(--ef-ink);
-  background: var(--ef-paper);
+  padding: 4px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--ef-border);
+  background: var(--ef-stone);
   color: var(--ef-ink);
-  font-family: var(--ef-mono);
-  font-size: 11px;
+  font-family: var(--ef-font);
+  font-size: 11.5px;
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+  text-transform: none;
+  letter-spacing: 0.01em;
   white-space: nowrap;
 }
 
 .ef-skeleton {
   padding: 24px;
-  border: 1px solid var(--ef-ink);
+  border: 1px solid var(--ef-border);
+  border-radius: var(--ef-radius);
   background: linear-gradient(90deg, var(--ef-paper) 25%, var(--ef-stone) 50%, var(--ef-paper) 75%);
   background-size: 200% 100%;
   color: var(--ef-muted);
-  font-family: var(--ef-mono);
-  font-size: 12px;
+  font-family: var(--ef-font);
+  font-size: 13px;
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -311,7 +333,8 @@
 .ef-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(17, 17, 17, 0.62);
+  background: rgba(24, 23, 21, 0.42);
+  backdrop-filter: blur(4px);
   z-index: 40;
 }
 
@@ -325,20 +348,21 @@
   overflow-y: auto;
   background: var(--ef-surface);
   color: var(--ef-ink);
-  padding: 26px;
-  border: 1.5px solid var(--ef-ink);
-  border-radius: 0;
+  padding: 28px;
+  border: 1px solid var(--ef-border);
+  border-radius: var(--ef-radius-lg);
   z-index: 41;
-  box-shadow: 7px 7px 0 var(--ef-ink);
+  box-shadow: var(--ef-shadow-lg);
 }
 
 .ef-dialog h2 {
   margin-top: 0;
   font-family: var(--ef-display);
-  font-size: 34px;
-  font-weight: 900;
-  line-height: 0.9;
-  text-transform: uppercase;
+  font-size: 26px;
+  font-weight: 500;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  text-transform: none;
 }
 
 .ef-dialog--wide {
@@ -403,7 +427,6 @@
   outline-offset: 2px;
 }
 
-/* Tactile architectural containers replacing neon radial spotlights */
 .ef-spotlight {
   position: relative;
 }

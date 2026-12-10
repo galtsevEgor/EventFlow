@@ -30,8 +30,8 @@ function buildWorld(props: VenueMapViewProps): {
   hallLayer.mask = mask;
   const background = new Graphics()
     .rect(0, 0, width, height)
-    .fill(0x0a0a0a)
-    .stroke({ color: 0x262626, width: 1.5 });
+    .fill(0x1a1917)
+    .stroke({ color: 0x302d29, width: 1.5 });
   hallLayer.addChild(background);
 
   // Subtle architectural drafting grid clipped cleanly inside the hall
@@ -42,7 +42,7 @@ function buildWorld(props: VenueMapViewProps): {
   for (let gy = 24; gy < height; gy += 24) {
     grid.moveTo(0, gy).lineTo(width, gy);
   }
-  grid.stroke({ color: 0x242424, alpha: 0.45, width: 0.75 });
+  grid.stroke({ color: 0x2d2b28, alpha: 0.4, width: 0.75 });
   hallLayer.addChild(grid);
   world.addChild(hallLayer);
 
@@ -50,23 +50,23 @@ function buildWorld(props: VenueMapViewProps): {
     const graphic = new Graphics();
     if (feature.kind === 'stage') {
       graphic
-        .rect(feature.x, feature.y, feature.width, feature.height)
-        .fill(0x141414)
-        .stroke({ color: 0x353535, width: 1 });
+        .roundRect(feature.x, feature.y, feature.width, feature.height, 8)
+        .fill(0x24221f)
+        .stroke({ color: 0x3d3a35, width: 1 });
       graphic
-        .moveTo(feature.x, feature.y + feature.height - 1.5)
-        .lineTo(feature.x + feature.width, feature.y + feature.height - 1.5)
-        .stroke({ color: 0xe03e1a, alpha: 0.95, width: 3 });
+        .moveTo(feature.x + 8, feature.y + feature.height - 1.5)
+        .lineTo(feature.x + feature.width - 8, feature.y + feature.height - 1.5)
+        .stroke({ color: 0xc94d2f, alpha: 0.95, width: 3 });
     } else if (feature.kind === 'aisle') {
       graphic
-        .rect(feature.x, feature.y, feature.width, feature.height)
-        .fill({ color: 0x101010, alpha: 0.9 })
-        .stroke({ color: 0x242424, width: 1 });
+        .roundRect(feature.x, feature.y, feature.width, feature.height, 8)
+        .fill({ color: 0x211f1c, alpha: 0.9 })
+        .stroke({ color: 0x34312d, width: 1 });
     } else {
       graphic
-        .rect(feature.x, feature.y, feature.width, feature.height)
-        .fill({ color: 0x111111, alpha: 0.72 })
-        .stroke({ color: 0x2b2b2b, width: 1 });
+        .roundRect(feature.x, feature.y, feature.width, feature.height, 8)
+        .fill({ color: 0x211f1c, alpha: 0.78 })
+        .stroke({ color: 0x34312d, width: 1 });
     }
     world.addChild(graphic);
     const isStage = feature.kind === 'stage';
@@ -78,8 +78,8 @@ function buildWorld(props: VenueMapViewProps): {
         fontFamily: 'sans-serif',
         fontSize: isStage ? 12 : isSectorHeader ? 10 : 12,
         fontWeight: isStage || isSectorHeader ? 'bold' : 'normal',
-        letterSpacing: isStage ? 3 : isSectorHeader ? 1.8 : 0,
-        fill: isStage ? 0xf5f2eb : isAisle ? 0x8b869e : isSectorHeader ? 0x9b95b3 : 0xdad5e8,
+        letterSpacing: isStage ? 2.4 : isSectorHeader ? 1.4 : 0,
+        fill: isStage ? 0xf7f5f0 : isAisle ? 0x9b958b : isSectorHeader ? 0xb5afa4 : 0xe4dfd6,
         wordWrap: true,
         wordWrapWidth: Math.max(20, feature.width - 12),
       },
@@ -93,13 +93,14 @@ function buildWorld(props: VenueMapViewProps): {
   }
 
   const hoverHalo = new Graphics()
-    .rect(
+    .roundRect(
       -seatRadius - 3,
-      -seatRadius * 0.84 - 3,
+      -seatRadius * 0.86 - 3,
       (seatRadius + 3) * 2,
-      (seatRadius * 0.84 + 3) * 2,
+      (seatRadius * 0.86 + 3) * 2,
+      7,
     )
-    .stroke({ color: 0xffffff, alpha: 0.95, width: 1.5 })
+    .stroke({ color: 0xffffff, alpha: 0.9, width: 1.5 })
     .fill({ color: 0xffffff, alpha: 0.1 });
   hoverHalo.visible = false;
   world.addChild(hoverHalo);
@@ -114,14 +115,14 @@ function buildWorld(props: VenueMapViewProps): {
     const available = info?.state === 'AVAILABLE';
     const held = info?.state === 'HELD';
     const marked = selected.has(seat.seatId);
-    const strokeHex = available ? categoryColor(info.categoryId) : held ? 0xd9a441 : 0x252525;
+    const strokeHex = available ? categoryColor(info.categoryId) : held ? 0xd49b42 : 0x2e2c29;
     if (marked) group.scale.set(1.06);
     const graphic = new Graphics()
-      .roundRect(-seatRadius, -seatRadius * 0.84, seatRadius * 2, seatRadius * 1.68, 1.5)
-      .fill(marked ? 0xe03e1a : held ? 0x24190e : available ? 0x141414 : 0x0f0f0f)
+      .roundRect(-seatRadius, -seatRadius * 0.86, seatRadius * 2, seatRadius * 1.72, 5)
+      .fill(marked ? 0xc94d2f : held ? 0x2f2518 : available ? 0x24221f : 0x161513)
       .stroke({
         color: marked ? 0xffffff : strokeHex,
-        alpha: marked ? 1 : available ? 0.88 : held ? 0.85 : 0.85,
+        alpha: marked ? 1 : available ? 0.92 : held ? 0.9 : 0.85,
         width: marked ? 2.2 : available ? 1.5 : 1,
       });
     if (info?.state === 'SOLD' || info?.state === 'DISABLED') {
@@ -130,7 +131,7 @@ function buildWorld(props: VenueMapViewProps): {
         .lineTo(4, 4)
         .moveTo(4, -4)
         .lineTo(-4, 4)
-        .stroke({ color: 0x3f3f3f, width: 1.3 });
+        .stroke({ color: 0x4d4944, width: 1.3 });
     }
     group.addChild(graphic);
     const number = new Text({
@@ -142,7 +143,7 @@ function buildWorld(props: VenueMapViewProps): {
         fontFamily: 'monospace',
         fontSize: 10,
         fontWeight: 'bold',
-        fill: marked ? 0xffffff : available ? 0xf5f3ee : 0xe9d3a3,
+        fill: marked ? 0xffffff : available ? 0xf7f5f0 : 0xe9d3a3,
       },
     });
     number.anchor.set(0.5);
@@ -217,9 +218,9 @@ export function createScene(stage: Container): (state: SceneState) => void {
     if (state.box || hadBox) scene.box.clear();
     if (state.box)
       scene.box
-        .rect(state.box.x, state.box.y, state.box.width, state.box.height)
-        .fill({ color: 0xe03e1a, alpha: 0.14 })
-        .stroke({ color: 0xe03e1a, width: 1.5 / view.scale });
+        .roundRect(state.box.x, state.box.y, state.box.width, state.box.height, 6)
+        .fill({ color: 0xc94d2f, alpha: 0.14 })
+        .stroke({ color: 0xc94d2f, width: 1.5 / view.scale });
     hadBox = Boolean(state.box);
   };
 }

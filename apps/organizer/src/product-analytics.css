@@ -10,16 +10,16 @@
   display: grid;
   gap: 0.45rem;
   min-width: 9rem;
-  font-family: var(--ef-mono);
-  font-size: 11px;
-  text-transform: uppercase;
+  font-size: 12.5px;
+  font-weight: 600;
   color: var(--ef-muted);
 }
 
 .product-filters select,
 .product-filters input,
 .product-trend select {
-  border: 1px solid var(--ef-ink);
+  border: 1px solid var(--ef-control-border);
+  border-radius: 10px;
   padding: 0.6rem 0.75rem;
   min-height: 42px;
   background: #ffffff;
@@ -31,29 +31,28 @@
 .product-kpis {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  gap: 1px;
-  background: var(--ef-ink);
-  border: 1px solid var(--ef-ink);
+  gap: 12px;
 }
 
 .product-kpis > div {
   padding: 14px 16px;
+  border-radius: 14px;
+  border: 1px solid var(--ef-border);
   background: var(--ef-paper);
 }
 
 .product-kpis dt {
-  font-family: var(--ef-mono);
-  font-size: 11px;
-  text-transform: uppercase;
+  font-size: 12px;
+  font-weight: 600;
   color: var(--ef-muted);
 }
 
 .product-kpis dd {
   margin: 6px 0 0;
   font-family: var(--ef-display);
-  font-size: 36px;
-  font-weight: 900;
-  line-height: 0.92;
+  font-size: 26px;
+  font-weight: 600;
+  line-height: 1.1;
   font-variant-numeric: tabular-nums;
   color: var(--ef-ink);
 }
@@ -61,24 +60,23 @@
 .product-kpis small {
   display: block;
   margin-top: 4px;
-  font-family: var(--ef-mono);
-  font-size: 11px;
+  font-size: 11.5px;
   font-weight: 500;
   color: var(--ef-muted);
 }
 
 .product-trend {
   margin: 1.75rem 0 0;
-  padding: 18px;
-  border: 1px solid var(--ef-ink);
+  padding: 20px;
+  border-radius: 16px;
+  border: 1px solid var(--ef-border);
   background: #ffffff;
+  box-shadow: var(--ef-shadow-sm);
 }
 
 .product-trend figcaption {
-  font-family: var(--ef-mono);
-  font-size: 12px;
-  font-weight: 700;
-  text-transform: uppercase;
+  font-size: 13px;
+  font-weight: 600;
   margin-bottom: 1rem;
 }
 
@@ -96,5 +94,5 @@
 }
 
 .product-trend table button:hover {
-  color: var(--ef-brand);
+  color: var(--ef-brand-strong);
 }

@@ -7,9 +7,10 @@
 .ops-console > .ops-heading {
   margin: 20px 0 0;
   padding: clamp(18px, 3vw, 28px);
-  border: 1px solid var(--ef-ink);
+  border-radius: 20px;
+  border: 1px solid var(--ef-border);
   background: #ffffff;
-  box-shadow: 5px 5px 0 var(--ef-ink);
+  box-shadow: var(--ef-shadow);
 }
 
 .ops-heading {
@@ -28,9 +29,7 @@
 .ops-sources {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 1px;
-  background: var(--ef-ink);
-  border: 1px solid var(--ef-ink);
+  gap: 12px;
 }
 
 .ops-source {
@@ -41,12 +40,15 @@
   font: inherit;
   color: var(--ef-ink);
   background: #ffffff;
-  border: 0;
+  border-radius: 14px;
+  border: 1px solid var(--ef-border);
+  box-shadow: var(--ef-shadow-sm);
   cursor: pointer;
 }
 
 .ops-source--selected {
   background: var(--ef-ink);
+  border-color: var(--ef-ink);
   color: var(--ef-paper);
 }
 
@@ -55,8 +57,7 @@
 }
 
 .ops-source span {
-  font-family: var(--ef-mono);
-  font-size: 12px;
+  font-size: 12.5px;
   color: var(--ef-muted);
 }
 
@@ -85,8 +86,10 @@
 
 .ops-table-scroll {
   overflow-x: auto;
-  border: 1px solid var(--ef-ink);
+  border-radius: 16px;
+  border: 1px solid var(--ef-border);
   background: #ffffff;
+  box-shadow: var(--ef-shadow-sm);
 }
 
 .ops-table {
@@ -99,8 +102,8 @@
   text-align: left;
   padding: 16px;
   font-family: var(--ef-display);
-  font-size: 24px;
-  text-transform: uppercase;
+  font-size: 20px;
+  font-weight: 500;
 }
 
 .ops-table th,
@@ -111,10 +114,9 @@
 }
 
 .ops-table th {
-  background: var(--ef-stone);
-  font-family: var(--ef-mono);
-  font-size: 11px;
-  text-transform: uppercase;
+  background: var(--ef-paper);
+  font-size: 12px;
+  font-weight: 600;
   color: var(--ef-muted);
 }
 
@@ -141,10 +143,9 @@
 }
 
 .ops-facts dt {
-  font-family: var(--ef-mono);
   color: var(--ef-muted);
-  font-size: 11px;
-  text-transform: uppercase;
+  font-size: 12px;
+  font-weight: 600;
 }
 
 .ops-facts dd {
@@ -155,7 +156,7 @@
 .ops-case > section {
   margin-top: 24px;
   padding-top: 20px;
-  border-top: 1px solid var(--ef-ink);
+  border-top: 1px solid var(--ef-border);
 }
 
 .ops-audit {
@@ -164,7 +165,8 @@
 }
 
 .ops-audit li {
-  border: 1px solid var(--ef-ink);
+  border-radius: 14px;
+  border: 1px solid var(--ef-border);
   background: var(--ef-paper);
   padding: 12px 16px;
   margin-bottom: 10px;

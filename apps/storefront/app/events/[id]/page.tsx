@@ -4,6 +4,7 @@ import { Suspense } from 'react';
 import { ArrowDownRight, ArrowLeft, Calendar, Clock, MapPin } from 'lucide-react';
 import { MagneticButton } from '@eventflow/ui/motion';
 import { getEvent } from '../../catalog-api';
+import { DetailBackdrop3D, PosterTilt } from '../../components/poster-3d';
 import { formatEventDateTime } from '../../format';
 import { SalePanel } from '../../sale-panel';
 import { SimilarEvents } from '../../recommendations/similar';
@@ -53,58 +54,66 @@ export default async function EventPage({ params }: Props) {
     <main className="event-page">
       <section className="event-detail">
         <Link href="/" className="back-link">
-          <ArrowLeft size={16} strokeWidth={2} aria-hidden="true" />
+          <ArrowLeft size={16} strokeWidth={1.9} aria-hidden="true" />
           Все мероприятия
         </Link>
         <div className="event-heading">
           <h1>{event.title}</h1>
           <FavoriteButton id={event.id} />
         </div>
-        <div className={event.coverId ? 'detail-grid' : 'detail-grid detail-grid--without-cover'}>
-          {event.coverId && (
-            <div className="detail-cover-frame">
-              <img
-                className="detail-cover"
-                src={`/api/v1/covers/${event.coverId}`}
-                alt={`Афиша: ${event.title}`}
-                width={1200}
-                height={800}
-                fetchPriority="high"
-              />
-            </div>
-          )}
-          <aside className="event-info" aria-label="Время и место">
-            <h2>Когда и где</h2>
-            <p className="event-info-row">
-              <Calendar size={16} strokeWidth={2} aria-hidden="true" />
-              <time dateTime={event.startsAt}>
-                {formatEventDateTime(event.startsAt, event.timeZone)}
-              </time>
-            </p>
-            <p className="event-info-row muted">
-              <Clock size={15} strokeWidth={2} aria-hidden="true" />
-              Часовой пояс: {event.timeZone}
-            </p>
-            <p className="event-info-row">
-              <MapPin size={16} strokeWidth={2} aria-hidden="true" />
-              <span>
-                {event.city}, {event.address}
-              </span>
-            </p>
-            <MagneticButton strength={0.14} className="event-booking-magnetic">
-              <a className="event-booking-link" href="#booking">
-                К билетам
-                <ArrowDownRight size={16} strokeWidth={2.2} aria-hidden="true" />
-              </a>
-            </MagneticButton>
-          </aside>
-          <section className="event-booking" id="booking" aria-labelledby="booking-title">
-            <h2 id="booking-title" tabIndex={-1}>
-              Билеты и места
-            </h2>
-            <SalePanel id={event.id} timeZone={event.timeZone} />
-          </section>
-        </div>
+        <DetailBackdrop3D coverId={event.coverId}>
+          <div
+            className={
+              event.coverId ? 'detail-grid-top' : 'detail-grid-top detail-grid-top--without-cover'
+            }
+          >
+            {event.coverId && (
+              <PosterTilt maxDeg={4.5} className="detail-cover-frame">
+                <img
+                  className="detail-cover"
+                  src={`/api/v1/covers/${event.coverId}`}
+                  alt={`Афиша: ${event.title}`}
+                  width={1200}
+                  height={800}
+                  fetchPriority="high"
+                />
+              </PosterTilt>
+            )}
+            <aside className="event-info" aria-label="Время и место">
+              <div>
+                <h2>Когда и где</h2>
+                <p className="event-info-row">
+                  <Calendar size={16} strokeWidth={1.9} aria-hidden="true" />
+                  <time dateTime={event.startsAt}>
+                    {formatEventDateTime(event.startsAt, event.timeZone)}
+                  </time>
+                </p>
+                <p className="event-info-row muted">
+                  <Clock size={15} strokeWidth={1.9} aria-hidden="true" />
+                  Часовой пояс: {event.timeZone}
+                </p>
+                <p className="event-info-row">
+                  <MapPin size={16} strokeWidth={1.9} aria-hidden="true" />
+                  <span>
+                    {event.city}, {event.address}
+                  </span>
+                </p>
+              </div>
+              <MagneticButton strength={0.14} className="event-booking-magnetic">
+                <a className="event-booking-link" href="#booking">
+                  К билетам
+                  <ArrowDownRight size={16} strokeWidth={2} aria-hidden="true" />
+                </a>
+              </MagneticButton>
+            </aside>
+          </div>
+        </DetailBackdrop3D>
+        <section className="event-booking" id="booking" aria-labelledby="booking-title">
+          <h2 id="booking-title" tabIndex={-1}>
+            Билеты и места
+          </h2>
+          <SalePanel id={event.id} timeZone={event.timeZone} />
+        </section>
         <div className="event-story">
           <h2>О мероприятии</h2>
           <p className="event-description">{event.description}</p>

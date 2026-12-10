@@ -3,8 +3,6 @@ import { Search, SlidersHorizontal } from 'lucide-react';
 import { ApiRequestError, type Schemas } from '@eventflow/api-client';
 import { AgendaDates } from './agenda';
 import { listEvents, type Search as SearchQuery } from './catalog-api';
-import { EventMarquee } from './components/event-marquee';
-import { HeroParallax } from './components/hero-parallax';
 import { HeroHeadline } from './components/hero-reveal';
 import { EventList } from './event-list';
 import { FeaturedEvents } from './featured-events';
@@ -69,24 +67,21 @@ export default async function Home({ searchParams }: { searchParams: Promise<Sea
           {filters}
         </section>
       ) : (
-        <HeroParallax
+        <section
           className={featured.length ? 'catalog-hero' : 'catalog-hero catalog-hero--empty'}
-          ariaLabelledby="headline"
+          aria-labelledby="headline"
         >
-          <div className="hero-headline-layer">
+          <div className="hero-top">
             <HeroHeadline id="headline">Афиша мероприятий</HeroHeadline>
-          </div>
-          {featured.length > 0 && <FeaturedEvents events={featured} searchProof={searchProof} />}
-          <div className="hero-copy">
             <p className="intro">
-              Концерты, 35-мм кинопоказы и камерная сцена с чтением зала до последнего кресла.
+              Концерты, 35-мм кинопоказы и камерная сцена с выбором точных мест в зале.
             </p>
             {filters}
             {result && <AgendaDates events={result.events} />}
           </div>
-        </HeroParallax>
+          {featured.length > 0 && <FeaturedEvents events={featured} searchProof={searchProof} />}
+        </section>
       )}
-      {!hasFilters && result && result.events.length > 0 && <EventMarquee events={result.events} />}
       {limited && (
         <p role="status" className="search-notice">
           Сейчас доступен упрощённый поиск по названию и описанию. Фильтры продолжают работать.
@@ -125,7 +120,7 @@ function CatalogFilters({
       aria-label="Фильтры мероприятий"
     >
       <div className="search-ticket">
-        <Search size={17} strokeWidth={2.2} className="search-icon" aria-hidden="true" />
+        <Search size={17} strokeWidth={2} className="search-icon" aria-hidden="true" />
         {enhanced ? (
           <SearchBox initialValue={value('q')} key={value('q')} />
         ) : (
@@ -147,7 +142,7 @@ function CatalogFilters({
       {value('pageSize') && <input type="hidden" name="pageSize" value={value('pageSize')} />}
       <details className="catalog-filter-drawer" open={showFilters}>
         <summary>
-          <SlidersHorizontal size={14} strokeWidth={2.2} aria-hidden="true" />
+          <SlidersHorizontal size={14} strokeWidth={2} aria-hidden="true" />
           Фильтры{filterCount > 0 && <span>{filterCount}</span>}
         </summary>
         <div className="catalog-filter-fields">

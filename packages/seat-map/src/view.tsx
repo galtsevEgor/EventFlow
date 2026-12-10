@@ -143,9 +143,9 @@ export function VenueMapView(props: VenueMapViewProps) {
           display: listVisible ? 'none' : 'block',
           touchAction: 'none',
           overflow: 'hidden',
-          background: '#0a0a0a',
-          border: '1px solid #262626',
-          borderRadius: 0,
+          background: '#1a1917',
+          border: '1px solid rgba(255, 255, 255, 0.08)',
+          borderRadius: 14,
           marginTop: 10,
         }}
       />
@@ -217,8 +217,8 @@ export function VenueMapView(props: VenueMapViewProps) {
           padding: 0,
           margin: '12px 0 0',
           fontSize: 12,
-          fontFamily: 'var(--ef-mono, monospace)',
-          color: '#a19e96',
+          fontFamily: 'var(--ef-font, sans-serif)',
+          color: '#b5afa4',
         }}
       >
         {categories.map((category) => (
@@ -234,10 +234,10 @@ export function VenueMapView(props: VenueMapViewProps) {
               aria-hidden="true"
               style={{
                 display: 'inline-block',
-                width: 10,
-                height: 10,
-                borderRadius: 0,
-                background: '#141414',
+                width: 11,
+                height: 11,
+                borderRadius: 3,
+                background: '#24221f',
                 border: `1.5px solid #${categoryColor(category.id).toString(16).padStart(6, '0')}`,
               }}
             />
@@ -249,11 +249,11 @@ export function VenueMapView(props: VenueMapViewProps) {
             aria-hidden="true"
             style={{
               display: 'inline-block',
-              width: 10,
-              height: 10,
-              borderRadius: 0,
+              width: 11,
+              height: 11,
+              borderRadius: 3,
               border: '1.5px solid #ffffff',
-              background: '#e03e1a',
+              background: '#c94d2f',
             }}
           />
           Выбрано
@@ -263,11 +263,11 @@ export function VenueMapView(props: VenueMapViewProps) {
             aria-hidden="true"
             style={{
               display: 'inline-block',
-              width: 10,
-              height: 10,
-              borderRadius: 0,
-              background: '#24190e',
-              border: '1px solid #d9a441',
+              width: 11,
+              height: 11,
+              borderRadius: 3,
+              background: '#2f2518',
+              border: '1px solid #d49b42',
             }}
           />
           Забронировано
@@ -277,11 +277,11 @@ export function VenueMapView(props: VenueMapViewProps) {
             aria-hidden="true"
             style={{
               display: 'inline-block',
-              width: 10,
-              height: 10,
-              borderRadius: 0,
-              background: '#0f0f0f',
-              border: '1px solid #252525',
+              width: 11,
+              height: 11,
+              borderRadius: 3,
+              background: '#161513',
+              border: '1px solid #2e2c29',
             }}
           />
           Продано / недоступно

@@ -1,43 +1,49 @@
-@import '@fontsource-variable/sofia-sans-extra-condensed';
+@import '@fontsource-variable/lora';
 @import '@fontsource-variable/manrope';
 @import '@fontsource/ibm-plex-mono/400.css';
 @import '@fontsource/ibm-plex-mono/500.css';
 @import '@fontsource/ibm-plex-mono/600.css';
 
 :root {
-  --ef-display: 'Sofia Sans Extra Condensed Variable', 'Arial Narrow', sans-serif;
+  --ef-display: 'Lora Variable', Georgia, 'Times New Roman', serif;
   --ef-font: 'Manrope Variable', 'Segoe UI', system-ui, sans-serif;
   --ef-mono: 'IBM Plex Mono', ui-monospace, 'Cascadia Mono', monospace;
   --site-font: var(--ef-font);
-  --site-ink: var(--ef-ink, #111111);
-  --site-muted: var(--ef-muted, #57544e);
-  --site-paper: var(--ef-paper, #f5f3ee);
-  --site-panel: var(--ef-stone, #eae7e0);
-  --site-line: var(--ef-border, #d4cfc4);
-  --site-dark: var(--ef-stage, #0a0a0a);
-  --site-dark-muted: #9e9b93;
-  --site-accent: var(--ef-brand, #e03e1a);
-  --site-accent-hover: #111111;
-  --site-link: var(--ef-brand-strong, #c73212);
-  --site-tint: var(--ef-brand-soft, rgba(224, 62, 26, 0.1));
-  --site-focus: var(--ef-focus, #e03e1a);
-  --site-radius: var(--ef-radius, 0px);
-  --site-shadow: var(--ef-shadow, 5px 5px 0 #111111);
-  --site-motion: var(--ef-motion-quick, 140ms) var(--ef-motion-ease, cubic-bezier(0.22, 1, 0.36, 1));
+  --site-ink: var(--ef-ink, #181715);
+  --site-muted: var(--ef-muted, #66615a);
+  --site-paper: var(--ef-paper, #f7f5f0);
+  --site-panel: var(--ef-stone, #eeebe4);
+  --site-line: var(--ef-border, rgba(24, 23, 21, 0.1));
+  --site-dark: var(--ef-stage, #1a1917);
+  --site-dark-muted: #a6a096;
+  --site-accent: var(--ef-brand, #c94d2f);
+  --site-accent-hover: var(--ef-brand-strong, #af3f24);
+  --site-link: var(--ef-brand-strong, #af3f24);
+  --site-tint: var(--ef-brand-soft, rgba(201, 77, 47, 0.1));
+  --site-focus: var(--ef-focus, #c94d2f);
+  --site-radius: var(--ef-radius, 14px);
+  --site-shadow: var(
+    --ef-shadow,
+    0 2px 6px rgba(24, 23, 21, 0.04),
+    0 14px 34px rgba(24, 23, 21, 0.07)
+  );
+  --site-motion: var(--ef-motion-quick, 180ms) var(--ef-motion-ease, cubic-bezier(0.22, 1, 0.36, 1));
 }
 
 .ef-brand-mark {
   position: relative;
   display: block;
   flex: none;
-  width: 16px;
-  height: 16px;
-  background: #111111;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  background: #181715;
 }
 
 .ef-brand-mark::after {
   content: '';
   position: absolute;
-  inset: 4px;
-  background: #e03e1a;
+  inset: 6px;
+  border-radius: 3px;
+  background: #c94d2f;
 }

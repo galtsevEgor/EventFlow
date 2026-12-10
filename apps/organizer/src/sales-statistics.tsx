@@ -24,9 +24,9 @@ function SalesChart({ series, currency }: Pick<Report, 'series' | 'currency'>) {
         <p>В этом периоде нет подтверждённых продаж.</p>
       ) : (
         <svg viewBox="0 0 600 150" role="img" aria-label="Сумма подтверждённых продаж по дням">
-          <line x1="0" y1="40" x2="600" y2="40" stroke="#d4cfc4" strokeDasharray="3 4" />
-          <line x1="0" y1="90" x2="600" y2="90" stroke="#d4cfc4" strokeDasharray="3 4" />
-          <line x1="0" y1="140" x2="600" y2="140" stroke="#111111" strokeWidth="1.5" />
+          <line x1="0" y1="40" x2="600" y2="40" stroke="#e5e0d8" strokeDasharray="3 4" />
+          <line x1="0" y1="90" x2="600" y2="90" stroke="#e5e0d8" strokeDasharray="3 4" />
+          <line x1="0" y1="140" x2="600" y2="140" stroke="#cfc9be" strokeWidth="1.5" />
           {series.map((day, index) => {
             const height = (130 * day.revenueMinor) / maximum;
             const slot = 600 / series.length;
@@ -39,8 +39,8 @@ function SalesChart({ series, currency }: Pick<Report, 'series' | 'currency'>) {
                 y={140 - height}
                 width={barWidth}
                 height={height}
-                rx={0}
-                fill={isPeak ? '#e03e1a' : '#111111'}
+                rx={4}
+                fill={isPeak ? '#c94d2f' : '#2c2a27'}
               >
                 <title>
                   {day.date} · {formatMoney(day.revenueMinor, currency)} · заказов{' '}
