@@ -2,7 +2,7 @@ import { useCallback, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Badge, Button, Dialog, EmptyState, Field, Loading, Select } from '@eventflow/ui';
 import { formatLocalDateTime, formatMoney } from '@eventflow/ui/format';
-import { api, queryClient, unwrap, type Schemas } from './api';
+import { api, ApiRequestError, queryClient, unwrap, type Schemas } from './api';
 import { eventListOptions } from './event-queries';
 import { ErrorMessage } from './feedback';
 import { useLiveUpdates } from './use-live-updates';
@@ -22,6 +22,33 @@ const rejection = (code: string | null) =>
       ? 'Срок возврата закончился.'
       : 'Состав билетов требует проверки поддержки.';
 
+const UUID_PATTERN = /^[a-f0-9-]{36}$/i;
+
+function readStoredRefund(storageKey: string): { key: string; reason: string } | null {
+  try {
+    const raw = sessionStorage.getItem(storageKey);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as unknown;
+    if (
+      parsed &&
+      typeof parsed === 'object' &&
+      'key' in parsed &&
+      'reason' in parsed &&
+      typeof (parsed as { key: unknown }).key === 'string' &&
+      typeof (parsed as { reason: unknown }).reason === 'string' &&
+      UUID_PATTERN.test((parsed as { key: string }).key)
+    ) {
+      return {
+        key: (parsed as { key: string }).key,
+        reason: (parsed as { reason: string }).reason,
+      };
+    }
+  } catch {
+    sessionStorage.removeItem(storageKey);
+  }
+  return null;
+}
+
 function RefundDialog({
   organizationId,
   order,
@@ -31,13 +58,13 @@ function RefundDialog({
   order: Schemas['OrganizerOrder'];
   close: () => void;
 }) {
-  const [reason, setReason] = useState('');
+  const storageKey = `eventflow:refund:${organizationId}:${order.id}`;
+  const [reason, setReason] = useState(() => readStoredRefund(storageKey)?.reason ?? '');
   const refund = useMutation({
-    mutationFn: async () => {
-      const storageKey = `eventflow:refund:${organizationId}:${order.id}`;
-      let key = sessionStorage.getItem(storageKey);
-      if (!key || !/^[a-f0-9-]{36}$/.test(key)) key = crypto.randomUUID();
-      sessionStorage.setItem(storageKey, key);
+    mutationFn: async (submittedReason: string) => {
+      const stored = readStoredRefund(storageKey);
+      const key = stored && stored.reason === submittedReason ? stored.key : crypto.randomUUID();
+      sessionStorage.setItem(storageKey, JSON.stringify({ key, reason: submittedReason }));
       return unwrap(
         await api.client.POST(
           '/api/v1/organizations/{organizationId}/events/{eventId}/orders/{id}/refund',
@@ -46,15 +73,24 @@ function RefundDialog({
               path: { organizationId, eventId: order.saleId, id: order.id },
               header: { 'Idempotency-Key': key },
             },
-            body: { reason: reason.trim() },
+            body: { reason: submittedReason },
           },
         ),
       );
     },
-    onSuccess: close,
+    onSuccess: () => {
+      sessionStorage.removeItem(storageKey);
+      close();
+    },
+    onError: (error) => {
+      if (error instanceof ApiRequestError && !error.problem.retryable) {
+        sessionStorage.removeItem(storageKey);
+      }
+    },
     onSettled: () =>
       queryClient.invalidateQueries({ queryKey: ['organizer-orders', organizationId] }),
   });
+
   return (
     <Dialog
       open
@@ -72,7 +108,7 @@ function RefundDialog({
       <form
         onSubmit={(event) => {
           event.preventDefault();
-          refund.mutate();
+          refund.mutate(reason.trim());
         }}
       >
         <Field
@@ -82,11 +118,22 @@ function RefundDialog({
           minLength={2}
           maxLength={240}
           disabled={refund.isPending}
-          onChange={(event) => setReason(event.target.value)}
+          onChange={(event) => {
+            const next = event.target.value;
+            setReason(next);
+            const stored = readStoredRefund(storageKey);
+            if (stored && stored.reason !== next.trim()) {
+              sessionStorage.removeItem(storageKey);
+            }
+            if (refund.error) refund.reset();
+          }}
         />
         <ErrorMessage error={refund.error} />
         {refund.error && (
-          <p>Ответ мог потеряться. Обновите список или повторите запрос с той же причиной.</p>
+          <p>
+            Ответ мог потеряться. Обновите список или повторите запрос — при изменении причины будет
+            использован новый ключ операции.
+          </p>
         )}
         <Button
           type="submit"

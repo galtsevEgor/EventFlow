@@ -32,11 +32,13 @@ import { SwaggerController } from './swagger.controller';
 @Module({ imports: [HealthModule.forService('bff')] })
 export class AppModule {
   static configure(config: AuthConfig): DynamicModule {
+    const docsEnabled =
+      process.env.NODE_ENV !== 'production' || process.env.EVENTFLOW_DOCS_ENABLED === 'true';
     return {
       module: AppModule,
       imports: [AuthModule.configure(config)],
       controllers: [
-        SwaggerController,
+        ...(docsEnabled ? [SwaggerController] : []),
         AnalyticsProxy,
         WaitlistProxy,
         OfflineCheckInProxy,

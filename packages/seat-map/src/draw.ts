@@ -1,7 +1,7 @@
-import { Container, Graphics, Text } from 'pixi.js';
+import { Container, Graphics, GraphicsContext, Text } from 'pixi.js';
 import { seatRadius } from '@eventflow/event-contracts';
-import { categoryColor } from './presentation.js';
-import type { Point, Rect, VenueMapViewProps, Viewport } from './types.js';
+import { categoryColor, indexSeats } from './presentation.js';
+import type { MapSeat, Point, Rect, VenueMapViewProps, Viewport } from './types.js';
 
 export type SceneState = {
   props: VenueMapViewProps;
@@ -11,31 +11,68 @@ export type SceneState = {
   hoveredId?: string;
 };
 
-function buildWorld(props: VenueMapViewProps): {
-  world: Container;
-  nodes: Map<string, Container>;
-  box: Graphics;
-  hoverHalo: Graphics;
-  selectedSet: Set<string>;
-} {
+type SeatNode = {
+  seat: VenueMapViewProps['map']['seats'][number];
+  group: Container;
+  graphic: Graphics;
+  number: Text;
+  selected: boolean;
+  hovered: boolean;
+  halo?: Graphics;
+};
+
+function sameMapStructure(a: VenueMapViewProps['map'], b: VenueMapViewProps['map']): boolean {
+  if (a === b) return true;
+  return (
+    a.width === b.width &&
+    a.height === b.height &&
+    a.seats.length === b.seats.length &&
+    a.features.length === b.features.length &&
+    (a.seats === b.seats ||
+      a.seats.every((seat, i) => {
+        const other = b.seats[i]!;
+        return (
+          seat.seatId === other.seatId &&
+          seat.x === other.x &&
+          seat.y === other.y &&
+          seat.rotation === other.rotation
+        );
+      })) &&
+    (a.features === b.features ||
+      a.features.every((feature, i) => {
+        const other = b.features[i]!;
+        return (
+          feature.id === other.id &&
+          feature.kind === other.kind &&
+          feature.label === other.label &&
+          feature.x === other.x &&
+          feature.y === other.y &&
+          feature.width === other.width &&
+          feature.height === other.height
+        );
+      }))
+  );
+}
+
+function buildWorld(props: VenueMapViewProps) {
   // Pan/zoom changes one GPU transform instead of every seat's world transform.
   const world = new Container({ isRenderGroup: true });
-  const nodes = new Map<string, Container>();
+  const nodes = new Map<string, SeatNode>();
+  const contexts = new Set<GraphicsContext>();
+  const newContext = () => {
+    const context = new GraphicsContext();
+    contexts.add(context);
+    return context;
+  };
   const { width, height } = props.map;
 
-  const mask = new Graphics().rect(0, 0, width, height).fill(0xffffff);
-  world.addChild(mask);
-
-  const hallLayer = new Container();
-  hallLayer.mask = mask;
-  const background = new Graphics()
+  const background = new Graphics(newContext())
     .rect(0, 0, width, height)
     .fill(0x1a1917)
     .stroke({ color: 0x302d29, width: 1.5 });
-  hallLayer.addChild(background);
+  world.addChild(background);
 
-  // Subtle architectural drafting grid clipped cleanly inside the hall
-  const grid = new Graphics();
+  const grid = new Graphics(newContext());
   for (let gx = 24; gx < width; gx += 24) {
     grid.moveTo(gx, 0).lineTo(gx, height);
   }
@@ -43,11 +80,10 @@ function buildWorld(props: VenueMapViewProps): {
     grid.moveTo(0, gy).lineTo(width, gy);
   }
   grid.stroke({ color: 0x2d2b28, alpha: 0.4, width: 0.75 });
-  hallLayer.addChild(grid);
-  world.addChild(hallLayer);
+  world.addChild(grid);
 
   for (const feature of props.map.features) {
-    const graphic = new Graphics();
+    const graphic = new Graphics(newContext());
     if (feature.kind === 'stage') {
       graphic
         .roundRect(feature.x, feature.y, feature.width, feature.height, 8)
@@ -92,7 +128,7 @@ function buildWorld(props: VenueMapViewProps): {
     world.addChild(label);
   }
 
-  const hoverHalo = new Graphics()
+  const haloContext = newContext()
     .roundRect(
       -seatRadius - 3,
       -seatRadius * 0.86 - 3,
@@ -102,125 +138,219 @@ function buildWorld(props: VenueMapViewProps): {
     )
     .stroke({ color: 0xffffff, alpha: 0.9, width: 1.5 })
     .fill({ color: 0xffffff, alpha: 0.1 });
-  hoverHalo.visible = false;
-  world.addChild(hoverHalo);
-
-  const metadata = new Map(props.seats.map((seat) => [seat.seatId, seat]));
-  const selected = new Set(props.selectedIds);
-  for (const seat of props.map.seats) {
-    const info = metadata.get(seat.seatId);
-    const group = new Container();
-    group.position.set(seat.x, seat.y);
-    group.rotation = (seat.rotation * Math.PI) / 180;
+  const seatContexts = new Map<string, GraphicsContext>();
+  const seatContext = (info: MapSeat | undefined, selected: boolean) => {
     const available = info?.state === 'AVAILABLE';
     const held = info?.state === 'HELD';
-    const marked = selected.has(seat.seatId);
-    const strokeHex = available ? categoryColor(info.categoryId) : held ? 0xd49b42 : 0x2e2c29;
-    if (marked) group.scale.set(1.06);
-    const graphic = new Graphics()
+    const crossed = info?.state === 'SOLD' || info?.state === 'DISABLED';
+    const stroke = selected
+      ? 0xffffff
+      : available
+        ? categoryColor(info.categoryId)
+        : held
+          ? 0xd49b42
+          : 0x2e2c29;
+    const appearance = selected ? 'selected' : available ? 'available' : held ? 'held' : 'closed';
+    const key = `${appearance}:${stroke}:${crossed}`;
+    const cached = seatContexts.get(key);
+    if (cached) return cached;
+    const context = newContext()
       .roundRect(-seatRadius, -seatRadius * 0.86, seatRadius * 2, seatRadius * 1.72, 5)
-      .fill(marked ? 0xc94d2f : held ? 0x2f2518 : available ? 0x24221f : 0x161513)
+      .fill(selected ? 0xc94d2f : held ? 0x2f2518 : available ? 0x24221f : 0x161513)
       .stroke({
-        color: marked ? 0xffffff : strokeHex,
-        alpha: marked ? 1 : available ? 0.92 : held ? 0.9 : 0.85,
-        width: marked ? 2.2 : available ? 1.5 : 1,
+        color: stroke,
+        alpha: selected ? 1 : available ? 0.92 : held ? 0.9 : 0.85,
+        width: selected ? 2.2 : available ? 1.5 : 1,
       });
-    if (info?.state === 'SOLD' || info?.state === 'DISABLED') {
-      graphic
+    if (crossed) {
+      context
         .moveTo(-4, -4)
         .lineTo(4, 4)
         .moveTo(4, -4)
         .lineTo(-4, 4)
         .stroke({ color: 0x4d4944, width: 1.3 });
     }
+    seatContexts.set(key, context);
+    return context;
+  };
+  const seatLabel = (seat: SeatNode['seat'], info: MapSeat | undefined) =>
+    info?.state === 'SOLD' || info?.state === 'DISABLED'
+      ? ''
+      : String(info?.number ?? seat.seatId.split('-s')[1]);
+  const labelTint = (info: MapSeat | undefined, selected: boolean) =>
+    selected ? 0xffffff : info?.state === 'AVAILABLE' ? 0xf7f5f0 : 0xe9d3a3;
+  const setAppearance = (node: SeatNode, info: MapSeat | undefined) => {
+    const context = seatContext(info, node.selected);
+    if (node.graphic.context !== context) node.graphic.context = context;
+    node.number.text = seatLabel(node.seat, info);
+    node.number.tint = labelTint(info, node.selected);
+  };
+
+  const metadata = indexSeats(props.seats);
+  const selected = new Set(props.selectedIds);
+  for (const seat of props.map.seats) {
+    const info = metadata.get(seat.seatId);
+    const marked = selected.has(seat.seatId);
+    const group = new Container();
+    group.position.set(seat.x, seat.y);
+    group.rotation = (seat.rotation * Math.PI) / 180;
+    if (marked) group.scale.set(1.08);
+    const graphic = new Graphics(seatContext(info, marked));
     group.addChild(graphic);
     const number = new Text({
-      text:
-        info?.state === 'SOLD' || info?.state === 'DISABLED'
-          ? ''
-          : String(info?.number ?? seat.seatId.split('-s')[1]),
+      text: seatLabel(seat, info),
+      tint: labelTint(info, marked),
       style: {
         fontFamily: 'monospace',
         fontSize: 10,
         fontWeight: 'bold',
-        fill: marked ? 0xffffff : available ? 0xf7f5f0 : 0xe9d3a3,
+        fill: 0xffffff,
       },
     });
     number.anchor.set(0.5);
     number.y = -0.5;
     group.addChild(number);
     world.addChild(group);
-    nodes.set(seat.seatId, group);
+    nodes.set(seat.seatId, { seat, group, graphic, number, selected: marked, hovered: false });
   }
-  const box = new Graphics();
+  const box = new Graphics(newContext());
   world.addChild(box);
-  return { world, nodes, box, hoverHalo, selectedSet: selected };
+  const destroy = () => {
+    // Detach all graphics first, then release each shared context exactly once.
+    world.destroy({ children: true, style: true });
+    for (const context of contexts) context.destroy();
+  };
+  return { world, nodes, box, selected, haloContext, setAppearance, destroy };
 }
 
-/** Reuse seat/text objects while panning, zooming and previewing a group drag. */
-export function createScene(stage: Container): (state: SceneState) => void {
+const tween = (current: number, target: number, amount: number) =>
+  Math.abs(current - target) < 0.002 ? target : current + (target - current) * amount;
+
+/** Keep the display objects and graphics contexts for the life of the map structure. */
+export function createScene(stage: Container) {
   let scene: ReturnType<typeof buildWorld> | undefined;
   let previous: VenueMapViewProps | undefined;
-  let previousMoving = new Set<string>();
+  let previousPreview: SceneState['preview'];
   let previousHoveredId: string | undefined;
-  let hadBox = false;
-  return (state) => {
+  let previousBox: Rect | undefined;
+  let previousBoxScale: number | undefined;
+  const animating = new Set<SeatNode>();
+  const changed = new Set<SeatNode>();
+  const paint = (state: SceneState, amount: number): boolean => {
     const { props, view } = state;
-    if (
-      !scene ||
-      previous?.map !== props.map ||
-      previous.seats !== props.seats ||
-      previous.selectedIds !== props.selectedIds
-    ) {
-      for (const child of stage.removeChildren()) child.destroy({ children: true });
+    if (!scene || !previous || !sameMapStructure(previous.map, props.map)) {
+      scene?.destroy();
       scene = buildWorld(props);
       stage.addChild(scene.world);
       previous = props;
-      previousMoving = new Set();
+      previousPreview = undefined;
       previousHoveredId = undefined;
-      hadBox = false;
+      previousBox = undefined;
+      animating.clear();
     }
+    const { nodes, box, selected, setAppearance } = scene;
+    if (previous.selectedIds !== props.selectedIds) {
+      const next = new Set(props.selectedIds);
+      const setSelected = (id: string, marked: boolean) => {
+        const node = nodes.get(id);
+        if (node) {
+          node.selected = marked;
+          changed.add(node);
+          animating.add(node);
+        }
+      };
+      for (const id of selected) if (!next.has(id)) setSelected(id, false);
+      for (const id of next) if (!selected.has(id)) setSelected(id, true);
+      scene.selected = next;
+    }
+    if (previous.seats !== props.seats) {
+      const before = indexSeats(previous.seats);
+      const after = indexSeats(props.seats);
+      for (const [id, node] of nodes) {
+        const old = before.get(id);
+        const next = after.get(id);
+        if (
+          old?.state !== next?.state ||
+          old?.categoryId !== next?.categoryId ||
+          old?.number !== next?.number
+        )
+          changed.add(node);
+      }
+    }
+    if (changed.size) {
+      const metadata = indexSeats(props.seats);
+      for (const node of changed) setAppearance(node, metadata.get(node.seat.seatId));
+      changed.clear();
+    }
+    previous = props;
+
     scene.world.position.set(view.x, view.y);
     scene.world.scale.set(view.scale);
     if (state.hoveredId !== previousHoveredId) {
-      if (previousHoveredId) {
-        const oldNode = scene.nodes.get(previousHoveredId);
-        if (oldNode) oldNode.scale.set(scene.selectedSet.has(previousHoveredId) ? 1.08 : 1);
+      const oldNode = previousHoveredId === undefined ? undefined : nodes.get(previousHoveredId);
+      const nextNode = state.hoveredId === undefined ? undefined : nodes.get(state.hoveredId);
+      if (oldNode) {
+        oldNode.hovered = false;
+        animating.add(oldNode);
       }
-      if (state.hoveredId) {
-        const seat = props.map.seats.find((item) => item.seatId === state.hoveredId);
-        const nextNode = scene.nodes.get(state.hoveredId);
-        if (seat && nextNode) {
-          nextNode.scale.set(1.15);
-          scene.hoverHalo.position.set(seat.x, seat.y);
-          scene.hoverHalo.rotation = (seat.rotation * Math.PI) / 180;
-          scene.hoverHalo.visible = true;
-        } else {
-          scene.hoverHalo.visible = false;
+      if (nextNode) {
+        nextNode.hovered = true;
+        if (!nextNode.halo) {
+          nextNode.halo = new Graphics(scene.haloContext);
+          nextNode.halo.alpha = 0;
+          nextNode.group.addChildAt(nextNode.halo, 0);
         }
-      } else {
-        scene.hoverHalo.visible = false;
+        nextNode.halo.visible = true;
+        animating.add(nextNode);
       }
       previousHoveredId = state.hoveredId;
     }
-    const moving = new Set(state.preview?.ids);
-    if (moving.size || previousMoving.size) {
-      for (const seat of props.map.seats) {
-        if (!moving.has(seat.seatId) && !previousMoving.has(seat.seatId)) continue;
-        const delta = moving.has(seat.seatId) ? state.preview?.delta : undefined;
-        scene.nodes
-          .get(seat.seatId)
-          ?.position.set(seat.x + (delta?.x ?? 0), seat.y + (delta?.y ?? 0));
+    for (const node of animating) {
+      const targetScale = node.hovered ? 1.15 : node.selected ? 1.08 : 1;
+      const targetAlpha = node.hovered ? 1 : 0;
+      const scale = tween(node.group.scale.x, targetScale, amount);
+      node.group.scale.set(scale);
+      const alpha = node.halo ? tween(node.halo.alpha, targetAlpha, amount) : targetAlpha;
+      if (node.halo) {
+        node.halo.alpha = alpha;
+        node.halo.visible = alpha > 0;
       }
+      if (scale === targetScale && alpha === targetAlpha) animating.delete(node);
     }
-    previousMoving = moving;
-    // Clearing even an empty Graphics invalidates its group's cached render instructions.
-    if (state.box || hadBox) scene.box.clear();
-    if (state.box)
-      scene.box
-        .roundRect(state.box.x, state.box.y, state.box.width, state.box.height, 6)
-        .fill({ color: 0xc94d2f, alpha: 0.14 })
-        .stroke({ color: 0xc94d2f, width: 1.5 / view.scale });
-    hadBox = Boolean(state.box);
+    if (state.preview !== previousPreview) {
+      if (state.preview?.ids !== previousPreview?.ids) {
+        for (const id of previousPreview?.ids ?? []) {
+          const node = nodes.get(id);
+          if (node) node.group.position.set(node.seat.x, node.seat.y);
+        }
+      }
+      if (state.preview) {
+        const { ids, delta } = state.preview;
+        for (const id of ids) {
+          const node = nodes.get(id);
+          if (node) node.group.position.set(node.seat.x + delta.x, node.seat.y + delta.y);
+        }
+      }
+      previousPreview = state.preview;
+    }
+    if (state.box !== previousBox || (state.box && view.scale !== previousBoxScale)) {
+      box.clear();
+      if (state.box)
+        box
+          .roundRect(state.box.x, state.box.y, state.box.width, state.box.height, 6)
+          .fill({ color: 0xc94d2f, alpha: 0.14 })
+          .stroke({ color: 0xc94d2f, width: 1.5 / view.scale });
+      previousBox = state.box;
+      previousBoxScale = view.scale;
+    }
+    return animating.size > 0;
+  };
+  return {
+    paint,
+    destroy() {
+      scene?.destroy();
+      scene = undefined;
+      animating.clear();
+    },
   };
 }

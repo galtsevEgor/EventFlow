@@ -2,7 +2,11 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { after, before, test } from 'node:test';
 import { catalogFixture } from './fixture.mjs';
-import { materializeSeats } from '../dist/events/configuration.js';
+import {
+  configurationSchema,
+  materializeSeats,
+  storedConfigurationSchema,
+} from '../dist/events/configuration.js';
 
 let fixture;
 before(async () => {
@@ -39,6 +43,16 @@ function configuration() {
     },
   };
 }
+
+test('new configurations use the EUR charge minimum and existing low-price data remains readable', () => {
+  const input = configuration();
+  input.categories[0].priceMinor = 49;
+  assert.equal(configurationSchema.safeParse(input).success, false);
+  assert.equal(storedConfigurationSchema.safeParse(input).success, true);
+  input.categories[0].priceMinor = 50;
+  assert.equal(configurationSchema.safeParse(input).success, true);
+});
+
 async function draft() {
   const actor = await fixture.token({ sub: randomUUID() });
   const org = await fixture.request('/api/v1/organizations', actor, 'POST', {

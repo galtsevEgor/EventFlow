@@ -1,7 +1,7 @@
-import { configurationSchema, materializeSeats } from '../events/configuration';
+import { storedConfigurationSchema, materializeSeats } from '../events/configuration';
 
 export function publicProjection(eventId: string, input: unknown) {
-  const config = configurationSchema.parse(input);
+  const config = storedConfigurationSchema.parse(input);
   const seats = materializeSeats(config);
   const date = new Intl.DateTimeFormat('en', {
     timeZone: config.timeZone,

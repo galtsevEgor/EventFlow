@@ -1,41 +1,64 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { z } from 'zod';
 import { offlineBundleSchema, offlinePublicKeySchema } from '@eventflow/event-contracts';
 import { gateDatabase as db, type Snapshot } from './database';
-import { importPublicKey } from './crypto';
+import { checkCryptoCapability, importPublicKey } from './crypto';
 import { gateRequest } from './api';
-import { useGateIdentity } from './identity';
+import { useGateIdentity, useNavigatorOnline } from './identity';
 import { synchronize, GateSyncError } from './sync';
 import { ScannerWorker } from './worker-client';
 
 const GATE_AUTO_SYNC_INTERVAL_MS = 15_000;
 
 export function useGate(organizationId: string, eventId: string) {
-  const [online, setOnline] = useState(navigator.onLine),
-    [worker, setWorker] = useState<ScannerWorker | null>(null);
-  const [ready, setReady] = useState<string | null>(null),
-    [storageError, setStorageError] = useState<Error | null>(null);
+  const online = useNavigatorOnline();
+  const [worker, setWorker] = useState<ScannerWorker | null>(null);
+  const [ready, setReady] = useState<string | null>(null);
+  const [storageError, setStorageError] = useState<Error | null>(null);
   const lastAutomatic = useRef(0);
+
   useEffect(() => {
-    const instance = new ScannerWorker();
-    setWorker(instance);
-    return () => instance.close();
-  }, []);
-  const { session, verifiedUser, actorMatches, actor, identityError } = useGateIdentity(online);
-  useEffect(() => {
-    const changed = () => {
-      setOnline(navigator.onLine);
-      if (navigator.onLine) void session.refetch();
-    };
-    window.addEventListener('online', changed);
-    window.addEventListener('offline', changed);
+    let active = true;
+    void checkCryptoCapability().then((issue) => {
+      if (active && issue) {
+        setStorageError(new Error(issue));
+      }
+    });
+    const unsubscribeDb = db.onNotice((message) => {
+      if (active) setStorageError(new Error(message));
+    });
+    let instance: ScannerWorker | null = null;
+    try {
+      instance = new ScannerWorker((crashError) => {
+        if (!active) return;
+        setStorageError(crashError);
+        setWorker(null);
+        setReady(null);
+      });
+      setWorker(instance);
+    } catch (error) {
+      setStorageError(
+        error instanceof Error
+          ? error
+          : new Error('Не удалось запустить поток сканера. Обновите страницу.'),
+      );
+    }
     return () => {
-      window.removeEventListener('online', changed);
-      window.removeEventListener('offline', changed);
+      active = false;
+      unsubscribeDb();
+      instance?.close();
     };
-  }, [session.refetch]);
+  }, []);
+
+  const { session, verifiedUser, actorMatches, actor, identityError } = useGateIdentity(online);
+  const refetchSession = session.refetch;
+
+  useEffect(() => {
+    if (online) void refetchSession();
+  }, [online, refetchSession]);
+
   const snapshot = useLiveQuery(
     () => (actor ? db.latest(actor, eventId) : undefined),
     [actor, eventId],
@@ -61,6 +84,7 @@ export function useGate(organizationId: string, eventId: string) {
         : null,
     [snapshot, organizationId, eventId],
   );
+
   useEffect(() => {
     let cancelled = false;
     setReady(null);
@@ -78,6 +102,7 @@ export function useGate(organizationId: string, eventId: string) {
       cancelled = true;
     };
   }, [worker, snapshot, snapshotContext, actorMatches]);
+
   const prepare = useMutation({
     mutationFn: async () => {
       setStorageError(null);
@@ -118,6 +143,7 @@ export function useGate(organizationId: string, eventId: string) {
       return record;
     },
   });
+
   const capture = useMutation({
     networkMode: 'always',
     mutationFn: async (credential: string) => {
@@ -138,6 +164,7 @@ export function useGate(organizationId: string, eventId: string) {
       }
     },
   });
+
   const sync = useMutation({
     mutationFn: async () => {
       if (!verifiedUser || verifiedUser.sub !== actor)
@@ -149,29 +176,58 @@ export function useGate(organizationId: string, eventId: string) {
         void session.refetch();
     },
   });
+
   const pending = rows?.filter((r) => r.state === 'PENDING').length ?? 0;
-  const automatic = useCallback(() => {
-    if (
-      navigator.onLine &&
-      verifiedUser?.sub === actor &&
-      pending > 0 &&
-      !(
-        sync.error instanceof GateSyncError &&
-        sync.error.status >= 400 &&
-        sync.error.status < 500
-      ) &&
-      !sync.isPending &&
-      Date.now() - lastAutomatic.current > GATE_AUTO_SYNC_INTERVAL_MS
-    ) {
-      lastAutomatic.current = Date.now();
-      sync.mutate();
-    }
-  }, [verifiedUser, actor, pending, sync.isPending, sync.error, sync.mutate]);
+  const hasPending = pending > 0;
+  const verifiedSub = verifiedUser?.sub ?? null;
+
+  const autoSyncStateRef = useRef({
+    online,
+    verifiedSub,
+    actor,
+    hasPending,
+    isPending: sync.isPending,
+    error: sync.error,
+    mutate: sync.mutate,
+  });
+  autoSyncStateRef.current = {
+    online,
+    verifiedSub,
+    actor,
+    hasPending,
+    isPending: sync.isPending,
+    error: sync.error,
+    mutate: sync.mutate,
+  };
+
   useEffect(() => {
-    automatic();
-    const timer = setInterval(automatic, GATE_AUTO_SYNC_INTERVAL_MS);
+    if (!online || !hasPending || !actor || verifiedSub !== actor) return;
+
+    const triggerIfReady = () => {
+      const current = autoSyncStateRef.current;
+      if (
+        !current.online ||
+        !navigator.onLine ||
+        !current.verifiedSub ||
+        current.verifiedSub !== current.actor ||
+        !current.hasPending ||
+        (current.error instanceof GateSyncError &&
+          current.error.status >= 400 &&
+          current.error.status < 500) ||
+        current.isPending ||
+        Date.now() - lastAutomatic.current <= GATE_AUTO_SYNC_INTERVAL_MS
+      ) {
+        return;
+      }
+      lastAutomatic.current = Date.now();
+      current.mutate();
+    };
+
+    triggerIfReady();
+    const timer = setInterval(triggerIfReady, GATE_AUTO_SYNC_INTERVAL_MS);
     return () => clearInterval(timer);
-  }, [automatic]);
+  }, [online, hasPending, actor, verifiedSub]);
+
   const discard = useMutation({
     networkMode: 'always',
     mutationFn: async () => {
@@ -179,6 +235,7 @@ export function useGate(organizationId: string, eventId: string) {
       await db.discard(actor, eventId);
     },
   });
+
   return {
     online,
     worker,

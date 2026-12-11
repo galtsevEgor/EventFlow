@@ -11,7 +11,9 @@ import {
 
 const instant = z.iso.datetime();
 const categoryId = z.string().regex(/^[a-zA-Z][a-zA-Z0-9_-]{0,31}$/);
-export const configurationSchema = z
+// A single ticket must meet the Stripe minimum charge for EUR.
+const MINIMUM_PRICE_MINOR = 50;
+export const storedConfigurationSchema = z
   .strictObject({
     city: z.string().trim().min(2).max(100),
     address: z.string().trim().min(5).max(250),
@@ -129,6 +131,16 @@ export const configurationSchema = z
     if (overrides.filter((seat) => seat.disabled).length >= gridSeatCount)
       issue(['layout'], 'Оставьте хотя бы одно доступное место.');
   });
+export const configurationSchema = storedConfigurationSchema.superRefine(({ categories }, ctx) => {
+  categories.forEach(({ priceMinor }, index) => {
+    if (priceMinor < MINIMUM_PRICE_MINOR)
+      ctx.addIssue({
+        code: 'custom',
+        path: ['categories', index, 'priceMinor'],
+        message: 'Минимальная цена билета — 50 евроцентов.',
+      });
+  });
+});
 export type EventConfiguration = z.infer<typeof configurationSchema>;
 
 export function materializeSeats(configuration: EventConfiguration) {

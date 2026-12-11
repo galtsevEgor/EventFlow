@@ -16,7 +16,7 @@ export class UpdatesAccess {
       await this.probe(`/api/v1/events/${target.id}`, undefined, this.auth.config.CATALOG_URL);
       await this.probe(`/api/v1/sales/${target.id}`);
       return {
-        principal: `ip:${request.socket.remoteAddress ?? 'unknown'}`,
+        principal: `ip:${request.ip ?? 'unknown'}`,
         check: async () => {},
       };
     }

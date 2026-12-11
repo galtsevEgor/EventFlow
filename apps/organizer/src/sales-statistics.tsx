@@ -1,7 +1,9 @@
-import { useState } from 'react';
+import { memo, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { Button, EmptyState, Loading } from '@eventflow/ui';
 import { DISPLAY_LOCALE, formatMoney } from '@eventflow/ui/format';
+import { RollingNumber, SPRING_TACTILE } from '@eventflow/ui/motion';
 import { api, unwrap, type Schemas } from './api';
 import { eventListOptions } from './event-queries';
 import { ErrorMessage } from './feedback';
@@ -15,45 +17,103 @@ const utcReportTimestamp = new Intl.DateTimeFormat(DISPLAY_LOCALE, {
 });
 type Report = Schemas['SalesStatistics'];
 
-function SalesChart({ series, currency }: Pick<Report, 'series' | 'currency'>) {
-  const maximum = Math.max(...series.map((day) => day.revenueMinor));
+const SalesChart = memo(function SalesChart({
+  series,
+  currency,
+}: Pick<Report, 'series' | 'currency'>) {
+  const reduced = useReducedMotion();
+  const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
+  const maximum = useMemo(() => Math.max(0, ...series.map((day) => day.revenueMinor)), [series]);
+  const activeIndex =
+    hoveredIndex !== null && hoveredIndex >= 0 && hoveredIndex < series.length
+      ? hoveredIndex
+      : null;
+  const activeDay = activeIndex !== null ? series[activeIndex] : null;
+  const slot = series.length > 0 ? 600 / series.length : 600;
+  const tooltipPercent =
+    activeIndex !== null && series.length > 0
+      ? Math.min(86, Math.max(14, ((activeIndex + 0.5) / series.length) * 100))
+      : 50;
+
   return (
     <figure className="sales-chart">
       <figcaption>Подтверждённые продажи по дням, UTC</figcaption>
       {maximum === 0 ? (
         <p>В этом периоде нет подтверждённых продаж.</p>
       ) : (
-        <svg viewBox="0 0 600 150" role="img" aria-label="Сумма подтверждённых продаж по дням">
-          <line x1="0" y1="40" x2="600" y2="40" stroke="#e5e0d8" strokeDasharray="3 4" />
-          <line x1="0" y1="90" x2="600" y2="90" stroke="#e5e0d8" strokeDasharray="3 4" />
-          <line x1="0" y1="140" x2="600" y2="140" stroke="#cfc9be" strokeWidth="1.5" />
-          {series.map((day, index) => {
-            const height = (130 * day.revenueMinor) / maximum;
-            const slot = 600 / series.length;
-            const barWidth = Math.max(2, slot - 6);
-            const isPeak = day.revenueMinor === maximum;
-            return (
-              <rect
-                key={day.date}
-                x={index * slot + 3}
-                y={140 - height}
-                width={barWidth}
-                height={height}
-                rx={4}
-                fill={isPeak ? '#c94d2f' : '#2c2a27'}
+        <div className="chart-stage" onMouseLeave={() => setHoveredIndex(null)}>
+          <AnimatePresence>
+            {activeDay && (
+              <motion.div
+                key={activeDay.date}
+                className="chart-tooltip"
+                style={{ left: `${tooltipPercent}%` }}
+                initial={reduced ? false : { opacity: 0, y: 4, scale: 0.96 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={reduced ? { opacity: 0 } : { opacity: 0, y: 4, scale: 0.96 }}
+                transition={reduced ? { duration: 0 } : SPRING_TACTILE}
+                aria-hidden="true"
               >
-                <title>
-                  {day.date} · {formatMoney(day.revenueMinor, currency)} · заказов{' '}
-                  {day.confirmedOrders}
-                </title>
-              </rect>
-            );
-          })}
-        </svg>
+                <strong>{activeDay.date}</strong>
+                <span>{formatMoney(activeDay.revenueMinor, currency)}</span>
+                <small>Заказов: {activeDay.confirmedOrders}</small>
+              </motion.div>
+            )}
+          </AnimatePresence>
+          <svg viewBox="0 0 600 150" role="img" aria-label="Сумма подтверждённых продаж по дням">
+            <line x1="0" y1="40" x2="600" y2="40" stroke="#e5e0d8" strokeDasharray="3 4" />
+            <line x1="0" y1="90" x2="600" y2="90" stroke="#e5e0d8" strokeDasharray="3 4" />
+            <line x1="0" y1="140" x2="600" y2="140" stroke="#cfc9be" strokeWidth="1.5" />
+            {series.map((day, index) => {
+              const height = (130 * day.revenueMinor) / maximum;
+              const barWidth = Math.max(2, slot - 6);
+              const isPeak = day.revenueMinor === maximum;
+              const isActive = activeIndex === index;
+              return (
+                <g
+                  key={day.date}
+                  onMouseEnter={() => setHoveredIndex(index)}
+                  onFocus={() => setHoveredIndex(index)}
+                >
+                  <rect x={index * slot} y={0} width={slot} height={150} fill="transparent" />
+                  <motion.rect
+                    x={index * slot + 3}
+                    y={140 - height}
+                    width={barWidth}
+                    height={height}
+                    rx={4}
+                    fill={isActive || isPeak ? '#c94d2f' : '#2c2a27'}
+                    style={{ transformBox: 'fill-box', transformOrigin: 'bottom' }}
+                    initial={reduced ? false : { scaleY: 0 }}
+                    animate={{ scaleY: 1 }}
+                    transition={
+                      reduced
+                        ? { duration: 0 }
+                        : {
+                            duration: 0.38,
+                            delay: Math.min(index * 0.015, 0.25),
+                            ease: [0.22, 1, 0.36, 1],
+                          }
+                    }
+                  />
+                  <title>
+                    {day.date} · {formatMoney(day.revenueMinor, currency)} · заказов{' '}
+                    {day.confirmedOrders}
+                  </title>
+                </g>
+              );
+            })}
+          </svg>
+        </div>
       )}
       <details>
         <summary>Данные графика</summary>
-        <div className="sales-table-scroll">
+        <div
+          className="sales-table-scroll"
+          tabIndex={0}
+          role="region"
+          aria-label="Таблица продаж по дням"
+        >
           <table>
             <caption>Подтверждённые продажи по дням</caption>
             <thead>
@@ -77,7 +137,7 @@ function SalesChart({ series, currency }: Pick<Report, 'series' | 'currency'>) {
       </details>
     </figure>
   );
-}
+});
 
 export function SalesStatistics({ id }: { id: string }) {
   const [draft, setDraft] = useState({ from: '', to: '', eventId: '' });
@@ -102,18 +162,22 @@ export function SalesStatistics({ id }: { id: string }) {
       ),
   });
   const data = report.data;
-  const cards = data
-    ? [
-        ['Подтверждённые заказы', data.totals.confirmedOrders],
-        ['Продано действующих мест', data.totals.soldSeats],
-        ['Мест в действующих бронях', data.totals.heldSeats],
-        ['Доступно мест', data.totals.availableSeats],
-        ['Подтверждённые продажи', formatMoney(data.totals.revenueMinor, data.currency)],
-        ['Получено оплат', formatMoney(data.totals.paidMinor, data.currency)],
-        ['Завершённые возвраты', formatMoney(data.totals.refundedMinor, data.currency)],
-        ['Оплаты за вычетом возвратов', formatMoney(data.totals.netMinor, data.currency)],
-      ]
-    : [];
+  const cards = useMemo(
+    () =>
+      data
+        ? ([
+            ['Подтверждённые заказы', String(data.totals.confirmedOrders)],
+            ['Продано действующих мест', String(data.totals.soldSeats)],
+            ['Мест в действующих бронях', String(data.totals.heldSeats)],
+            ['Доступно мест', String(data.totals.availableSeats)],
+            ['Подтверждённые продажи', formatMoney(data.totals.revenueMinor, data.currency)],
+            ['Получено оплат', formatMoney(data.totals.paidMinor, data.currency)],
+            ['Завершённые возвраты', formatMoney(data.totals.refundedMinor, data.currency)],
+            ['Оплаты за вычетом возвратов', formatMoney(data.totals.netMinor, data.currency)],
+          ] as const)
+        : [],
+    [data],
+  );
   return (
     <section aria-labelledby="sales-heading" aria-busy={report.isFetching}>
       <div className="section-heading sales-heading">
@@ -197,7 +261,9 @@ export function SalesStatistics({ id }: { id: string }) {
               {cards.map(([label, value]) => (
                 <div key={label}>
                   <dt>{label}</dt>
-                  <dd>{value}</dd>
+                  <dd>
+                    <RollingNumber value={value} />
+                  </dd>
                 </div>
               ))}
             </dl>
@@ -245,7 +311,7 @@ export function SalesStatistics({ id }: { id: string }) {
               </div>
             )}
             {data.pages > 1 && (
-              <nav className="section-heading" aria-label="Страницы статистики">
+              <nav className="pagination" aria-label="Страницы статистики">
                 <Button
                   variant="secondary"
                   disabled={data.page === 1 || report.isFetching}

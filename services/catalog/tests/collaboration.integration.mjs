@@ -103,6 +103,18 @@ test('document access follows current organization roles, assignments and the pu
     const view = await f.request(path, staff);
     assert.equal(view.status, 200);
     assert.equal(view.body.canEdit, false);
+    assert.equal(await f.db.draftDocument.count({ where: { eventId } }), 0);
+    assert.deepEqual((await f.request(path, staff)).body, view.body);
+    const edited = await f.request(
+      `/api/v1/organizations/${organizationId}/events/${eventId}`,
+      token,
+      'PATCH',
+      { title: 'Совместный концерт', description: 'Новое описание' },
+    );
+    assert.equal(edited.status, 200);
+    const updatedView = (await f.request(path, staff)).body;
+    assert.equal(updatedView.description, 'Новое описание');
+    assert.notEqual(updatedView.epoch, view.body.epoch);
     assert.equal(
       (await f.request(path, staff, 'POST', { epoch: view.body.epoch, state: view.body.state }))
         .status,
@@ -112,7 +124,8 @@ test('document access follows current organization roles, assignments and the pu
       where: { organizationId_userSubject: { organizationId, userSubject: 'staff' } },
       data: { role: 'MANAGER' },
     });
-    assert.equal((await f.request(path, staff)).body.canEdit, true);
+    const managerView = (await f.request(path, staff)).body;
+    assert.deepEqual(managerView, { ...updatedView, canEdit: true });
     await f.db.membership.delete({
       where: { organizationId_userSubject: { organizationId, userSubject: 'staff' } },
     });

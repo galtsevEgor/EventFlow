@@ -18,7 +18,7 @@ export class AuthController {
     @Query('returnTo') returnTo: unknown,
     @Res() response: Response,
   ) {
-    await this.auth.store.rateLimit(`login:${request.socket.remoteAddress}`, LOGIN_RATE_LIMIT);
+    await this.auth.store.rateLimit(`login:${request.ip ?? 'unknown'}`, LOGIN_RATE_LIMIT);
     const flow = {
       verifier: opaqueId(),
       nonce: opaqueId(),

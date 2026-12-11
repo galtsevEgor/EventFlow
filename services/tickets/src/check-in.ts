@@ -21,6 +21,7 @@ type LockedTicket = {
 };
 
 export type OfflineContext = { sessionId: string; deviceId: string; capturedAt: string };
+export const OFFLINE_CLOCK_GRACE_MS = 60_000;
 
 type AdmissionState = {
   ticket: LockedTicket | undefined;
@@ -81,16 +82,32 @@ function decideAdmission(
   { ticket, checkedAt, refundState }: AdmissionState,
   { organizationId, eventId }: CheckInInput,
   window: AdmissionWindow,
-  session: Pick<OfflineSession, 'expiresAt' | 'hashes'> | null,
+  session: Pick<OfflineSession, 'issuedAt' | 'expiresAt' | 'hashes'> | null,
+  capturedAt: Date | null,
   credentialHash: string,
 ): AdmissionDecision {
-  if (session && checkedAt >= session.expiresAt)
-    return { result: 'WINDOW_CLOSED', admittedAt: null, reason: 'SNAPSHOT_EXPIRED' };
-  if (session && !session.hashes.includes(credentialHash))
-    return { result: 'INVALID_TICKET', admittedAt: null, reason: 'NOT_IN_SNAPSHOT' };
+  const startsAt = Date.parse(window.admissionStartsAt);
+  const endsAt = Date.parse(window.admissionEndsAt);
+  const checked = checkedAt.getTime();
+  const captured = (capturedAt ?? checkedAt).getTime();
+  if (session) {
+    const expires = session.expiresAt.getTime();
+    // Only a snapshot capped by the gate closing can use the post-close sync grace period.
+    const closeGrace = expires === endsAt && checked <= endsAt + OFFLINE_CLOCK_GRACE_MS;
+    if (
+      (checked >= expires && !closeGrace) ||
+      captured < session.issuedAt.getTime() - OFFLINE_CLOCK_GRACE_MS ||
+      captured > Math.min(expires, checked + OFFLINE_CLOCK_GRACE_MS)
+    )
+      return { result: 'WINDOW_CLOSED', admittedAt: null, reason: 'SNAPSHOT_EXPIRED' };
+    if (!session.hashes.includes(credentialHash))
+      return { result: 'INVALID_TICKET', admittedAt: null, reason: 'NOT_IN_SNAPSHOT' };
+  }
   if (
-    checkedAt < new Date(window.admissionStartsAt) ||
-    checkedAt >= new Date(window.admissionEndsAt)
+    checked < startsAt ||
+    captured < startsAt ||
+    captured >= endsAt ||
+    (session !== null && checked > endsAt + OFFLINE_CLOCK_GRACE_MS)
   )
     return { result: 'WINDOW_CLOSED', admittedAt: null, reason: null };
   if (!ticket) return { result: 'INVALID_TICKET', admittedAt: null, reason: null };
@@ -112,6 +129,9 @@ export class CheckInTicket {
     offline?: OfflineContext,
   ) {
     const { requestId, organizationId, eventId } = input;
+    const capturedAt = offline ? new Date(offline.capturedAt) : null;
+    if (capturedAt && !Number.isFinite(capturedAt.getTime()))
+      throw new ApiError(422, 'VALIDATION_FAILED', 'Некорректное время сканирования.');
     const credentialHash = sha256(input.credential);
     const requestHash = sha256(
       JSON.stringify(
@@ -147,7 +167,7 @@ export class CheckInTicket {
 
       const session = await loadOfflineSession(tx, actorSubject, input, offline);
       const state = await lockAdmissionState(tx, credentialHash);
-      const decision = decideAdmission(state, input, window, session, credentialHash);
+      const decision = decideAdmission(state, input, window, session, capturedAt, credentialHash);
       if (decision.result === 'ADMITTED') {
         await tx.ticket.update({
           where: { id: decision.ticketId, usedAt: null },
@@ -169,7 +189,7 @@ export class CheckInTicket {
           ...(offline
             ? {
                 offlineSessionId: offline.sessionId,
-                capturedAt: new Date(offline.capturedAt),
+                capturedAt,
                 offlineReason: reason,
               }
             : {}),

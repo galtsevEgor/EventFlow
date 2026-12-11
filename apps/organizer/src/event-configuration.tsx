@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { useMutation } from '@tanstack/react-query';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { Alert, Button, Field } from '@eventflow/ui';
 import { api, unwrap, type Schemas } from './api';
 import { invalidateEventList } from './event-queries';
@@ -10,13 +11,26 @@ import { SeatGrid } from './seat-grid';
 
 const dateFields = Object.keys(dateLabels) as DateField[];
 type Category = { id: string; name: string; price: string };
-function initialSchedule(config: Schemas['EventConfiguration'] | null): Schedule {
-  return Object.fromEntries(
-    dateFields.map((field) => [
-      field,
-      config ? utcToLocal(config[field], config.timeZone) : { value: '', offset: '' },
-    ]),
-  ) as Schedule;
+
+function initialSchedule(config: Schemas['EventConfiguration'] | null): {
+  schedule: Schedule;
+  warning: string;
+} {
+  let warning = '';
+  const entries = dateFields.map((field) => {
+    if (!config) return [field, { value: '', offset: '' }] as const;
+    try {
+      const converted = utcToLocal(config[field], config.timeZone);
+      if (!converted.value) {
+        warning = 'Не удалось разобрать сохранённое расписание — проверьте даты и часовой пояс.';
+      }
+      return [field, converted] as const;
+    } catch {
+      warning = 'Не удалось разобрать сохранённое расписание — проверьте даты и часовой пояс.';
+      return [field, { value: '', offset: '' }] as const;
+    }
+  });
+  return { schedule: Object.fromEntries(entries) as Schedule, warning };
 }
 
 export function EventConfiguration({
@@ -28,11 +42,13 @@ export function EventConfiguration({
   event: Schemas['Draft'];
   onSaved: () => void;
 }) {
+  const reduced = useReducedMotion();
   const initial = event.configuration;
   const [city, setCity] = useState(initial?.city ?? '');
   const [address, setAddress] = useState(initial?.address ?? '');
   const [timeZone, setTimeZone] = useState(initial?.timeZone ?? 'Europe/Chisinau');
-  const [schedule, setSchedule] = useState(() => initialSchedule(initial));
+  const [initialState] = useState(() => initialSchedule(initial));
+  const [schedule, setSchedule] = useState<Schedule>(initialState.schedule);
   const [categories, setCategories] = useState<Category[]>(
     () =>
       initial?.categories.map((category) => ({
@@ -44,7 +60,7 @@ export function EventConfiguration({
   const [layout, setLayout] = useState<Schemas['EventConfiguration']['layout']>(
     initial?.layout ?? { rows: 5, columns: 10, defaultCategoryId: 'standard', overrides: [] },
   );
-  const [validation, setValidation] = useState('');
+  const [validation, setValidation] = useState(initialState.warning);
   const save = useMutation({
     mutationFn: async (configuration: Schemas['EventConfiguration']) =>
       unwrap(
@@ -58,8 +74,10 @@ export function EventConfiguration({
       onSaved();
     },
   });
+
   function submit(formEvent: FormEvent) {
     formEvent.preventDefault();
+    save.reset();
     setValidation('');
     try {
       const dates = Object.fromEntries(
@@ -91,19 +109,22 @@ export function EventConfiguration({
       setValidation(error instanceof Error ? error.message : 'Проверьте заполненные поля.');
     }
   }
-  function removeCategory(id: string) {
-    const remaining = categories.filter((category) => category.id !== id);
+
+  function removeCategory(categoryId: string) {
+    const remaining = categories.filter((category) => category.id !== categoryId);
     const replacement = remaining[0]?.id;
     if (!replacement) return;
     setCategories(remaining);
     setLayout({
       ...layout,
-      defaultCategoryId: layout.defaultCategoryId === id ? replacement : layout.defaultCategoryId,
+      defaultCategoryId:
+        layout.defaultCategoryId === categoryId ? replacement : layout.defaultCategoryId,
       overrides: layout.overrides.map((seat) =>
-        seat.categoryId === id ? { ...seat, categoryId: replacement } : seat,
+        seat.categoryId === categoryId ? { ...seat, categoryId: replacement } : seat,
       ),
     });
   }
+
   return (
     <form className="configuration-form" onSubmit={submit}>
       <fieldset disabled={save.isPending} className="configuration-fields">
@@ -157,7 +178,7 @@ export function EventConfiguration({
           <EventSchedule
             zone={timeZone}
             schedule={schedule}
-            onChange={(field, date) => setSchedule({ ...schedule, [field]: date })}
+            onChange={(field, date) => setSchedule((prev) => ({ ...prev, [field]: date }))}
           />
         </fieldset>
         <fieldset className="configuration-section">
@@ -226,7 +247,19 @@ export function EventConfiguration({
           onChange={setLayout}
           disabled={save.isPending}
         />
-        {validation && <Alert>{validation}</Alert>}
+        <AnimatePresence initial={false}>
+          {validation && (
+            <motion.div
+              key="config-validation"
+              initial={reduced ? false : { opacity: 0, y: -4 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={reduced ? { opacity: 0 } : { opacity: 0, y: -4 }}
+              transition={reduced ? { duration: 0 } : { duration: 0.18 }}
+            >
+              <Alert>{validation}</Alert>
+            </motion.div>
+          )}
+        </AnimatePresence>
         <ErrorMessage error={save.error} />
         <Button type="submit" disabled={save.isPending}>
           Сохранить настройки

@@ -1,6 +1,6 @@
 import { cookies } from 'next/headers';
 import { createApiClient, unwrap } from '@eventflow/api-client';
-import type { Search } from './catalog-api';
+import { filterKeys, normalizePagination, type Search } from './catalog-api';
 import { isDemoMode } from './demo/data';
 import { DEMO_COOKIE_NAME, parseDemoStateCookie, queryDemoSearch } from './demo/store';
 
@@ -17,10 +17,10 @@ export function priceMinor(value: string | string[] | undefined) {
   return minor;
 }
 export async function searchEvents(search: Search) {
-  const keys = ['q', 'city', 'from', 'to', 'page', 'pageSize', 'sort', 'minPrice', 'maxPrice'];
-  for (const key of keys)
+  for (const key of filterKeys)
     if (Array.isArray(search[key])) throw new SearchInputError('Укажите каждый фильтр один раз.');
-  const text = (key: string) => (typeof search[key] === 'string' ? search[key] : '');
+  const query = normalizePagination(search);
+  const text = (key: string) => (typeof query[key] === 'string' ? query[key] : '');
   const sort = text('sort') || (text('q') ? 'relevance' : 'date');
   const minPriceMinor = priceMinor(search.minPrice),
     maxPriceMinor = priceMinor(search.maxPrice);
@@ -33,7 +33,7 @@ export async function searchEvents(search: Search) {
     } catch {
       rawCookie = undefined;
     }
-    return queryDemoSearch(search, parseDemoStateCookie(rawCookie));
+    return queryDemoSearch(query, parseDemoStateCookie(rawCookie));
   }
   const { client } = createApiClient(process.env.BFF_URL ?? 'http://127.0.0.1:4000');
   return unwrap(

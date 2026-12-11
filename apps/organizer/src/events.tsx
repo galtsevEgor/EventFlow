@@ -1,9 +1,10 @@
-import { lazy, Suspense, useState } from 'react';
+import { lazy, Suspense, useMemo, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import {
+  ArrowUpRight,
   FileEdit,
   Image as ImageIcon,
   ImageOff,
@@ -13,6 +14,7 @@ import {
   Sliders,
 } from 'lucide-react';
 import { Button, Dialog, EmptyState, Field, Loading } from '@eventflow/ui';
+import { RollingNumber } from '@eventflow/ui/motion';
 import { api, queryClient, unwrap, type Schemas } from './api';
 import { ErrorMessage } from './feedback';
 import { EventCover } from './event-cover';
@@ -20,6 +22,7 @@ import { eventListOptions, invalidateEventList } from './event-queries';
 import { EventPublication } from './event-publication';
 import { WaitlistSettings } from './waitlist';
 import { hasPendingCopy } from './collaboration/cache';
+
 const CollaborativeEditor = lazy(() =>
   import('./collaboration/editor').then((module) => ({ default: module.CollaborativeEditor })),
 );
@@ -32,9 +35,11 @@ const input = z.object({
   title: z.string().trim().min(2, 'Минимум 2 символа').max(160, 'Максимум 160 символов'),
   description: z.string().trim().max(5000),
 });
+
 export function Events({ id, role }: { id: string; role: Schemas['Role'] }) {
   const subject = queryClient.getQueryData<Schemas['Session']>(['session'])?.user?.sub ?? '';
   const [collaborating, setCollaborating] = useState<Schemas['Draft'] | null>(null);
+  const [cacheRevision, setCacheRevision] = useState(0);
   const events = useQuery(eventListOptions(id));
   const [editing, setEditing] = useState<Schemas['Draft'] | 'new' | null>(null);
   const [configuring, setConfiguring] = useState<Schemas['Draft'] | null>(null);
@@ -73,6 +78,16 @@ export function Events({ id, role }: { id: string; role: Schemas['Role'] }) {
   const allEvents = events.data?.events ?? [];
   const publishedCount = allEvents.filter((item) => item.publication?.state === 'PUBLISHED').length;
   const draftCount = allEvents.length - publishedCount;
+  const pendingCopyMap = useMemo(() => {
+    const map = new Map<string, boolean>();
+    for (const item of allEvents) {
+      if (!item.publication) {
+        map.set(item.id, hasPendingCopy(subject, id, item.id));
+      }
+    }
+    return map;
+  }, [allEvents, subject, id, cacheRevision]);
+
   return (
     <>
       <div className="section-heading">
@@ -91,15 +106,21 @@ export function Events({ id, role }: { id: string; role: Schemas['Role'] }) {
         <dl className="studio-kpis" aria-label="Сводка мероприятий">
           <div>
             <dt>Всего</dt>
-            <dd>{allEvents.length}</dd>
+            <dd>
+              <RollingNumber value={String(allEvents.length)} />
+            </dd>
           </div>
           <div>
             <dt>Опубликовано</dt>
-            <dd>{publishedCount}</dd>
+            <dd>
+              <RollingNumber value={String(publishedCount)} />
+            </dd>
           </div>
           <div>
             <dt>Черновики</dt>
-            <dd>{draftCount}</dd>
+            <dd>
+              <RollingNumber value={String(draftCount)} />
+            </dd>
           </div>
         </dl>
       )}
@@ -113,12 +134,13 @@ export function Events({ id, role }: { id: string; role: Schemas['Role'] }) {
         </EmptyState>
       )}
       <div className="event-grid">
-        {events.data?.events.map((event) => (
+        {allEvents.map((event) => (
           <article className="event-card" key={event.id}>
             {event.coverId ? (
               <img
                 className="cover-preview"
-                loading="eager"
+                loading="lazy"
+                decoding="async"
                 src={`/api/v1/organizations/${id}/events/${event.id}/cover?v=${event.coverId}`}
                 alt={`Афиша: ${event.title}`}
               />
@@ -135,13 +157,19 @@ export function Events({ id, role }: { id: string; role: Schemas['Role'] }) {
                 id={id}
                 event={event}
                 canEdit={canEdit}
-                pendingCopy={hasPendingCopy(subject, id, event.id)}
+                pendingCopy={pendingCopyMap.get(event.id) ?? false}
               />
               {canEdit && event.publication?.state === 'PUBLISHED' && (
                 <WaitlistSettings organizationId={id} eventId={event.id} />
               )}
             </div>
             <div className="event-card-actions">
+              {event.publication?.state === 'PUBLISHED' && (
+                <a className="ef-button ef-button--secondary" href={`/events/${event.id}`}>
+                  <ArrowUpRight size={14} strokeWidth={2} aria-hidden="true" />
+                  Открыть на витрине
+                </a>
+              )}
               {!event.publication && (
                 <Button variant="secondary" onClick={() => setCollaborating(event)}>
                   <FileEdit size={14} strokeWidth={2} aria-hidden="true" />
@@ -228,6 +256,7 @@ export function Events({ id, role }: { id: string; role: Schemas['Role'] }) {
         onOpenChange={(open) => {
           if (!open) {
             setCollaborating(null);
+            setCacheRevision((v) => v + 1);
             void invalidateEventList(id);
           }
         }}

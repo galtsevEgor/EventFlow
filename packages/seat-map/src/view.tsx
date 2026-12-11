@@ -1,8 +1,8 @@
 'use client';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { List, Map as MapIcon, Maximize2, Minus, Plus } from 'lucide-react';
 import { attachAsync } from './lifecycle.js';
-import { canSelect, categoryColor, describeSeat } from './presentation.js';
+import { canSelect, categoryColor, describeSeat, indexSeats } from './presentation.js';
 import type { MapRenderer } from './renderer.js';
 import type { VenueMapViewProps } from './types.js';
 
@@ -12,27 +12,64 @@ const toolbarStyle = { display: 'flex', gap: 8, alignItems: 'center', flexWrap: 
 export function VenueMapView(props: VenueMapViewProps) {
   const host = useRef<HTMLDivElement>(null);
   const renderer = useRef<MapRenderer | undefined>(undefined);
-  const latest = useRef(props);
-  latest.current = props;
-  const [fallback, setFallback] = useState(false);
+  const { onSelect, onMove, onBoxSelect } = props;
+  const callbacks = useRef({ onSelect, onMove, onBoxSelect });
+  useEffect(() => {
+    callbacks.current = { onSelect, onMove, onBoxSelect };
+  }, [onSelect, onMove, onBoxSelect]);
+  const { map, seats: mapSeats, selectedIds, disabledIds, disabled, edit, tool, currency } = props;
+  const canMove = Boolean(onMove);
+  const canBoxSelect = Boolean(onBoxSelect);
+  const input = useMemo<VenueMapViewProps>(
+    () => ({
+      map,
+      seats: mapSeats,
+      selectedIds,
+      ...(disabledIds === undefined ? {} : { disabledIds }),
+      ...(disabled === undefined ? {} : { disabled }),
+      ...(edit === undefined ? {} : { edit }),
+      ...(tool === undefined ? {} : { tool }),
+      ...(currency === undefined ? {} : { currency }),
+      onSelect: (id, additive) => callbacks.current.onSelect(id, additive),
+      ...(canMove && {
+        onMove: (ids, dx, dy) => callbacks.current.onMove?.(ids, dx, dy),
+      }),
+      ...(canBoxSelect && {
+        onBoxSelect: (ids, additive) => callbacks.current.onBoxSelect?.(ids, additive),
+      }),
+    }),
+    [
+      map,
+      mapSeats,
+      selectedIds,
+      disabledIds,
+      disabled,
+      edit,
+      tool,
+      currency,
+      canMove,
+      canBoxSelect,
+    ],
+  );
+  const latest = useRef(input);
+  useEffect(() => {
+    latest.current = input;
+    renderer.current?.update(input);
+  }, [input]);
+  const [failed, setFailed] = useState(false);
+  const [contextLost, setContextLost] = useState(false);
   const [ready, setReady] = useState(false);
   const [showList, setShowList] = useState(false);
-  const [tooltip, setTooltip] = useState('');
+  const [hoveredId, setHoveredId] = useState<string>();
   const [page, setPage] = useState(0);
   useEffect(() => {
     const element = host.current;
-    if (!element || fallback) return;
+    if (!element) return;
     const detach = attachAsync(
       async (signal) => {
         const module = await import('./renderer.js');
         if (signal.aborted) throw new Error('Unmounted');
-        return module.createRenderer(
-          element,
-          latest.current,
-          setTooltip,
-          () => setFallback(true),
-          signal,
-        );
+        return module.createRenderer(element, latest.current, setHoveredId, setContextLost, signal);
       },
       (value) => {
         renderer.current = value;
@@ -41,38 +78,32 @@ export function VenueMapView(props: VenueMapViewProps) {
       },
       () => {
         renderer.current = undefined;
-        setFallback(true);
+        setFailed(true);
       },
     );
     return () => {
       detach();
       renderer.current = undefined;
     };
-  }, [fallback]);
-  useEffect(() => {
-    renderer.current?.update(props);
-  }, [
-    props.map,
-    props.seats,
-    props.selectedIds,
-    props.disabledIds,
-    props.disabled,
-    props.edit,
-    props.tool,
-    props.onSelect,
-    props.onMove,
-    props.onBoxSelect,
-    props.currency,
-  ]);
-  const ids = new Set(props.map.seats.map((seat) => seat.seatId));
-  const seats = props.seats.filter((seat) => ids.has(seat.seatId));
-  const categories = [
-    ...new Map(
-      seats.map((seat) => [seat.categoryId, { id: seat.categoryId, name: seat.categoryName }]),
-    ).values(),
-  ];
+  }, []);
+  const ids = useMemo(() => new Set(map.seats.map((seat) => seat.seatId)), [map.seats]);
+  const seats = useMemo(() => mapSeats.filter((seat) => ids.has(seat.seatId)), [mapSeats, ids]);
+  const categories = useMemo(
+    () => [
+      ...new Map(
+        seats.map((seat) => [seat.categoryId, { id: seat.categoryId, name: seat.categoryName }]),
+      ).values(),
+    ],
+    [seats],
+  );
+  const tooltip = useMemo(() => {
+    if (hoveredId === undefined || !ids.has(hoveredId)) return '';
+    const seat = indexSeats(mapSeats).get(hoveredId);
+    return seat ? describeSeat(seat, currency) : '';
+  }, [hoveredId, ids, mapSeats, currency]);
   const pageCount = Math.max(1, Math.ceil(seats.length / PAGE_SIZE));
   const currentPage = Math.min(page, pageCount - 1);
+  const fallback = failed || contextLost;
   const listVisible = fallback || showList;
   return (
     <section
@@ -136,6 +167,7 @@ export function VenueMapView(props: VenueMapViewProps) {
       <div
         ref={host}
         className="venue-map-canvas"
+        role="region"
         aria-label="План зала. Для выбора с клавиатуры откройте список мест."
         style={{
           height: 'var(--ef-venue-map-height, clamp(280px, 55vh, 580px))',

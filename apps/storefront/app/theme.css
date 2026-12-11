@@ -54,3 +54,38 @@
   flex-wrap: wrap;
   gap: 12px 20px;
 }
+
+.site-message-actions .back-link {
+  margin: 0;
+}
+
+.route-loading {
+  display: grid;
+  gap: 18px;
+}
+
+.catalog-loading-hero > .ef-skeleton {
+  min-height: clamp(320px, 40vw, 490px);
+}
+
+.catalog-loading-command {
+  min-height: 60px;
+}
+
+.catalog-loading-card {
+  min-height: 340px;
+}
+
+.detail-loading-title {
+  width: min(75%, 540px);
+  min-height: 58px;
+}
+
+.detail-loading-cover > .ef-skeleton {
+  aspect-ratio: 16 / 10;
+}
+
+.orders-loading-row,
+.orders-loading-row > .ef-skeleton {
+  min-height: 118px;
+}

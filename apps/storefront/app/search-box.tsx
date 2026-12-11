@@ -2,15 +2,66 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { MapPin } from 'lucide-react';
+import { AnimatePresence, motion, useIsPresent } from 'motion/react';
 import type { Schemas } from '@eventflow/api-client';
+import { useReducedMotion } from './components/use-reduced-motion';
 
 const SUGGESTIONS_DEBOUNCE_MS = 220;
 
 type Suggestion = Schemas['SearchSuggestions']['suggestions'][number];
 
+function Suggestions({
+  id,
+  suggestions,
+  active,
+  pending,
+  choose,
+}: {
+  id: string;
+  suggestions: Suggestion[];
+  active: number;
+  pending: boolean;
+  choose: (suggestion: Suggestion) => void;
+}) {
+  const present = useIsPresent();
+  const reduced = useReducedMotion();
+  return (
+    <motion.ul
+      id={id + '-options'}
+      role="listbox"
+      aria-label="Подсказки мероприятий"
+      aria-busy={pending}
+      className="search-suggestions"
+      initial={{ opacity: 0, y: reduced ? 0 : -4 }}
+      animate={{ opacity: pending ? 0.82 : 1, y: 0 }}
+      exit={{ opacity: 0, y: reduced ? 0 : -4 }}
+      transition={{ duration: 0.15 }}
+      inert={!present}
+    >
+      {suggestions.map((suggestion, index) => (
+        <li
+          key={suggestion.id}
+          id={id + '-option-' + index}
+          role="option"
+          aria-selected={active === index}
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={() => choose(suggestion)}
+        >
+          <span>{suggestion.title}</span>
+          <small>
+            <MapPin size={12} strokeWidth={2} aria-hidden="true" />
+            {suggestion.city}
+          </small>
+        </li>
+      ))}
+    </motion.ul>
+  );
+}
+
 export function SearchBox({ initialValue }: { initialValue: string }) {
   const [query, setQuery] = useState(initialValue);
   const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
+  const [resolvedQuery, setResolvedQuery] = useState('');
   const [active, setActive] = useState(-1),
     [open, setOpen] = useState(false);
   const dismissed = useRef(true),
@@ -23,7 +74,10 @@ export function SearchBox({ initialValue }: { initialValue: string }) {
       if (
         (event.key.toLowerCase() === 'k' && (event.metaKey || event.ctrlKey)) ||
         (event.key === '/' &&
-          !(event.target instanceof HTMLElement && event.target.closest('input,select,textarea')))
+          !(
+            event.target instanceof Element &&
+            event.target.closest('input,select,textarea,[contenteditable]')
+          ))
       ) {
         event.preventDefault();
         inputRef.current?.focus();
@@ -34,14 +88,10 @@ export function SearchBox({ initialValue }: { initialValue: string }) {
   }, []);
 
   useEffect(() => {
+    if (query.trim().length < 2) return;
     const controller = new AbortController();
     let current = true;
     const timer = setTimeout(async () => {
-      if (query.trim().length < 2) {
-        setSuggestions([]);
-        setOpen(false);
-        return;
-      }
       try {
         const response = await fetch(
           '/api/v1/search/suggest?' + new URLSearchParams({ q: query }),
@@ -53,12 +103,14 @@ export function SearchBox({ initialValue }: { initialValue: string }) {
         if (!response.ok) throw new Error('Suggestions unavailable');
         const data: Schemas['SearchSuggestions'] = await response.json();
         if (current) {
+          setResolvedQuery(query);
           setSuggestions(data.suggestions);
           setActive(-1);
           setOpen(!dismissed.current && data.suggestions.length > 0);
         }
       } catch {
         if (current) {
+          setResolvedQuery(query);
           setSuggestions([]);
           setOpen(false);
         }
@@ -71,6 +123,7 @@ export function SearchBox({ initialValue }: { initialValue: string }) {
     };
   }, [query]);
   const choose = (suggestion: Suggestion) => {
+    dismissed.current = true;
     setOpen(false);
     router.push('/events/' + suggestion.id);
   };
@@ -87,7 +140,7 @@ export function SearchBox({ initialValue }: { initialValue: string }) {
         role="combobox"
         aria-autocomplete="list"
         aria-expanded={open}
-        aria-controls={id + '-options'}
+        aria-controls={open ? id + '-options' : undefined}
         aria-activedescendant={open && active >= 0 ? id + '-option-' + active : undefined}
         autoComplete="off"
         maxLength={160}
@@ -96,20 +149,19 @@ export function SearchBox({ initialValue }: { initialValue: string }) {
         onChange={(event) => {
           dismissed.current = false;
           setActive(-1);
-          setSuggestions([]);
-          setOpen(false);
+          if (event.target.value.trim().length < 2) setOpen(false);
           setQuery(event.target.value);
         }}
         onFocus={() => {
           dismissed.current = false;
-          if (suggestions.length) setOpen(true);
+          if (query.trim().length >= 2 && suggestions.length) setOpen(true);
         }}
         onBlur={() => {
           dismissed.current = true;
           setOpen(false);
         }}
         onKeyDown={(event) => {
-          if (event.key === 'Escape') {
+          if (open && event.key === 'Escape') {
             event.preventDefault();
             dismissed.current = true;
             setOpen(false);
@@ -117,11 +169,11 @@ export function SearchBox({ initialValue }: { initialValue: string }) {
           }
           if (open && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
             event.preventDefault();
-            setActive(
-              (value) =>
-                (value + (event.key === 'ArrowDown' ? 1 : -1) + suggestions.length) %
-                suggestions.length,
-            );
+            setActive((value) => {
+              const direction = event.key === 'ArrowDown' ? 1 : -1;
+              if (value < 0) return direction === 1 ? 0 : suggestions.length - 1;
+              return (value + direction + suggestions.length) % suggestions.length;
+            });
           }
           if (open && event.key === 'Enter' && active >= 0) {
             event.preventDefault();
@@ -129,31 +181,17 @@ export function SearchBox({ initialValue }: { initialValue: string }) {
           }
         }}
       />
-      {open && (
-        <ul
-          id={id + '-options'}
-          role="listbox"
-          aria-label="Подсказки мероприятий"
-          className="search-suggestions"
-        >
-          {suggestions.map((suggestion, index) => (
-            <li
-              key={suggestion.id}
-              id={id + '-option-' + index}
-              role="option"
-              aria-selected={active === index}
-              onMouseDown={(event) => event.preventDefault()}
-              onClick={() => choose(suggestion)}
-            >
-              <span>{suggestion.title}</span>
-              <small>
-                <MapPin size={12} strokeWidth={2} aria-hidden="true" />
-                {suggestion.city}
-              </small>
-            </li>
-          ))}
-        </ul>
-      )}
+      <AnimatePresence>
+        {open && (
+          <Suggestions
+            id={id}
+            suggestions={suggestions}
+            active={active}
+            pending={resolvedQuery !== query}
+            choose={choose}
+          />
+        )}
+      </AnimatePresence>
       <span className="sr-only" aria-live="polite">
         {open ? 'Подсказок: ' + suggestions.length : ''}
       </span>

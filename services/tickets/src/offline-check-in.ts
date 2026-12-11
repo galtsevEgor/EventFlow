@@ -14,10 +14,13 @@ import {
   type OfflineSync,
 } from '@eventflow/event-contracts';
 import type { Database } from './database';
-import { CheckInTicket } from './check-in';
+import { CheckInTicket, OFFLINE_CLOCK_GRACE_MS } from './check-in';
 
 const preparationLeadTimeMs = 24 * 60 * 60 * 1000;
 const sessionLifetimeMs = 30 * 60 * 1000;
+const expiredSessionRetentionMs = 24 * 60 * 60 * 1000;
+const maxActiveSessions = 16;
+const maxExpiredSessions = 32;
 
 export class OfflineCheckIn {
   private readonly key?: KeyObject;
@@ -55,6 +58,10 @@ export class OfflineCheckIn {
   ) {
     this.available();
     const manifest = await this.db.$transaction(async (tx) => {
+      const { organizationId, eventId } = input;
+      const scope = { organizationId, eventId, actorSubject };
+      const lockKey = JSON.stringify([organizationId, eventId, actorSubject]);
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 3))`;
       const [clock] = await tx.$queryRaw<{ now: Date }[]>`SELECT clock_timestamp() AS now`;
       if (!clock) throw new Error('Database clock unavailable');
       const end = new Date(window.admissionEndsAt);
@@ -67,6 +74,26 @@ export class OfflineCheckIn {
           'OFFLINE_WINDOW_CLOSED',
           'Подготовка автономного допуска недоступна.',
         );
+      const activeSince = new Date(+clock.now - OFFLINE_CLOCK_GRACE_MS);
+      const retainSince = new Date(+clock.now - expiredSessionRetentionMs);
+      if (
+        (await tx.offlineSession.count({ where: { ...scope, expiresAt: { gte: activeSince } } })) >=
+        maxActiveSessions
+      )
+        throw new ApiError(
+          429,
+          'OFFLINE_SESSION_LIMIT',
+          'Слишком много активных автономных сессий.',
+        );
+      await tx.offlineSession.deleteMany({ where: { ...scope, expiresAt: { lt: retainSince } } });
+      // Retain expired sessions for recent replays, with a bound on snapshots per actor and event.
+      await tx.$executeRaw`
+        DELETE FROM "OfflineSession" WHERE id IN (
+          SELECT id FROM "OfflineSession"
+          WHERE "organizationId" = ${organizationId}::uuid AND "eventId" = ${eventId}::uuid
+            AND "actorSubject" = ${actorSubject} AND "expiresAt" < ${activeSince}
+          ORDER BY "expiresAt" DESC, id DESC OFFSET ${maxExpiredSessions}
+        )`;
       const tickets = await tx.$queryRaw<{ qrHash: string }[]>`
         SELECT t."qrHash" FROM "Ticket" t LEFT JOIN "RefundGate" r ON r."orderId" = t."orderId"
         WHERE t."organizationId" = ${input.organizationId}::uuid AND t."saleId" = ${input.eventId}::uuid

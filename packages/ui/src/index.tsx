@@ -2,6 +2,7 @@
 
 import { useId, useRef, type ComponentProps, type ReactNode } from 'react';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import './styles.css';
 
 export function Button({
@@ -99,31 +100,57 @@ export function Dialog({
   wide?: boolean;
 }) {
   const previousFocus = useRef<HTMLElement | null>(null);
+  const reduced = useReducedMotion();
+  const transition = reduced
+    ? { duration: 0 }
+    : { duration: 0.24, ease: [0.22, 1, 0.36, 1] as const };
   return (
     <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
-      <DialogPrimitive.Portal>
-        <DialogPrimitive.Overlay className="ef-overlay" />
-        <DialogPrimitive.Content
-          className={`ef-dialog${wide ? ' ef-dialog--wide' : ''}`}
-          onOpenAutoFocus={() => {
-            previousFocus.current =
-              document.activeElement instanceof HTMLElement ? document.activeElement : null;
-          }}
-          onCloseAutoFocus={(event) => {
-            event.preventDefault();
-            previousFocus.current?.focus();
-          }}
-        >
-          <DialogPrimitive.Title>{title}</DialogPrimitive.Title>
-          <DialogPrimitive.Description>{description}</DialogPrimitive.Description>
-          {children}
-          <DialogPrimitive.Close asChild>
-            <Button variant="secondary" className="ef-dialog-close">
-              Закрыть
-            </Button>
-          </DialogPrimitive.Close>
-        </DialogPrimitive.Content>
-      </DialogPrimitive.Portal>
+      <AnimatePresence>
+        {open ? (
+          <DialogPrimitive.Portal key="dialog-portal" forceMount>
+            <DialogPrimitive.Overlay asChild forceMount>
+              <motion.div
+                className="ef-overlay"
+                style={{ pointerEvents: open ? 'auto' : 'none' }}
+                initial={reduced ? false : { opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={transition}
+              />
+            </DialogPrimitive.Overlay>
+            <DialogPrimitive.Content
+              asChild
+              forceMount
+              onOpenAutoFocus={() => {
+                previousFocus.current =
+                  document.activeElement instanceof HTMLElement ? document.activeElement : null;
+              }}
+              onCloseAutoFocus={(event) => {
+                event.preventDefault();
+                previousFocus.current?.focus();
+              }}
+            >
+              <motion.div
+                className={`ef-dialog${wide ? ' ef-dialog--wide' : ''}`}
+                initial={reduced ? false : { opacity: 0, scale: 0.97, y: 8 }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                exit={reduced ? { opacity: 0 } : { opacity: 0, scale: 0.97, y: 8 }}
+                transition={transition}
+              >
+                <DialogPrimitive.Title>{title}</DialogPrimitive.Title>
+                <DialogPrimitive.Description>{description}</DialogPrimitive.Description>
+                {children}
+                <DialogPrimitive.Close asChild>
+                  <Button variant="secondary" className="ef-dialog-close">
+                    Закрыть
+                  </Button>
+                </DialogPrimitive.Close>
+              </motion.div>
+            </DialogPrimitive.Content>
+          </DialogPrimitive.Portal>
+        ) : null}
+      </AnimatePresence>
     </DialogPrimitive.Root>
   );
 }

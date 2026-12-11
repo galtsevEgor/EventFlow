@@ -61,6 +61,8 @@ model OfflineSession {
   issuedAt DateTime @db.Timestamptz(3)
   expiresAt DateTime @db.Timestamptz(3)
   hashes String[]
+
+  @@index([organizationId, eventId, actorSubject, expiresAt], map: "OfflineSession_scope_expiry_idx")
 }
 
 model CheckIn {

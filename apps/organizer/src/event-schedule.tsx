@@ -1,3 +1,4 @@
+import { memo, useMemo } from 'react';
 import { Field, Select } from '@eventflow/ui';
 import { localTimeChoices } from './event-time';
 
@@ -27,36 +28,48 @@ export function EventSchedule({
       {(Object.keys(dateLabels) as DateField[]).map((field) => (
         <LocalDateField
           key={field}
+          field={field}
           label={dateLabels[field]}
           date={schedule[field]}
           zone={zone}
-          onChange={(date) => onChange(field, date)}
+          onChange={onChange}
         />
       ))}
     </div>
   );
 }
 
-function LocalDateField({
+const LocalDateField = memo(function LocalDateField({
+  field,
   label,
   date,
   zone,
   onChange,
 }: {
+  field: DateField;
   label: string;
   date: LocalDate;
   zone: string;
-  onChange: (value: LocalDate) => void;
+  onChange: (field: DateField, value: LocalDate) => void;
 }) {
-  let choices: ReturnType<typeof localTimeChoices> = [];
-  let error: string | undefined;
-  if (date.value)
-    try {
-      choices = localTimeChoices(date.value, zone);
-      if (choices.length === 0) error = 'Этого времени нет из-за перевода часов.';
-    } catch {
-      error = 'Проверьте дату и часовой пояс.';
+  const { choices, error } = useMemo(() => {
+    if (!date.value) {
+      return { choices: [] as ReturnType<typeof localTimeChoices>, error: undefined };
     }
+    try {
+      const resolved = localTimeChoices(date.value, zone);
+      return {
+        choices: resolved,
+        error: resolved.length === 0 ? 'Этого времени нет из-за перевода часов.' : undefined,
+      };
+    } catch {
+      return {
+        choices: [] as ReturnType<typeof localTimeChoices>,
+        error: 'Проверьте дату и часовой пояс.',
+      };
+    }
+  }, [date.value, zone]);
+
   return (
     <div>
       <Field
@@ -65,14 +78,14 @@ function LocalDateField({
         required
         value={date.value}
         error={error}
-        onChange={(event) => onChange({ value: event.target.value, offset: '' })}
+        onChange={(event) => onChange(field, { value: event.target.value, offset: '' })}
       />
       {choices.length > 1 && (
         <Select
           label={`${label}: смещение UTC`}
           required
           value={date.offset}
-          onChange={(event) => onChange({ ...date, offset: event.target.value })}
+          onChange={(event) => onChange(field, { ...date, offset: event.target.value })}
         >
           <option value="">Время встречается дважды — выберите</option>
           {choices.map((choice) => (
@@ -84,4 +97,4 @@ function LocalDateField({
       )}
     </div>
   );
-}
+});

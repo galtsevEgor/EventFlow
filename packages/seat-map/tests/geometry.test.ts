@@ -73,6 +73,14 @@ describe('venue map geometry', () => {
     expect(hitSeat(map, { x: first.x + 14, y: first.y })).toBe(first.seatId);
     expect(hitSeat(map, { x: first.x + 15, y: first.y })).toBeUndefined();
   });
+  it('finds chairs across cell boundaries and uses the new coordinates after a move', () => {
+    const map = createGridMap(1, 2);
+    const moved = moveSeats(map, ['r1-s1'], -24, 25, 0);
+    const first = moved.seats[0]!;
+    expect(hitSeat(moved, { x: first.x - 10, y: first.y + 9 })).toBe(first.seatId);
+    expect(hitSeat(map, first)).toBeUndefined();
+    expect(hitSeat(moved, map.seats[0]!)).toBeUndefined();
+  });
   it('fits inside the viewport, round-trips coordinates and zooms around the anchor', () => {
     const map = createGridMap(20, 50),
       view = fitViewport(map, 800, 400);

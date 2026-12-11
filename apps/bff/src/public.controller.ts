@@ -5,10 +5,16 @@ import { ApiError, parseInput } from '@eventflow/service-runtime';
 import { AuthService } from './auth/auth.service';
 import { upstreamUrl } from './upstream-url';
 
+const PUBLIC_READ_RATE_LIMIT = 120;
+
 @Controller('api/v1')
 export class PublicController {
   constructor(@Inject(AuthService) private readonly auth: AuthService) {}
   @Get(['events', 'events/:id']) async events(@Req() request: Request, @Res() response: Response) {
+    await this.auth.store?.rateLimit(
+      `public-events:${request.ip ?? 'unknown'}`,
+      PUBLIC_READ_RATE_LIMIT,
+    );
     const upstream = await this.request(
       upstreamUrl(this.auth.config.CATALOG_URL, request.path, request.originalUrl),
       response,
@@ -16,7 +22,15 @@ export class PublicController {
     response.setHeader('cache-control', upstream.headers.get('cache-control') ?? 'no-store');
     response.status(upstream.status).json(await upstream.json());
   }
-  @Get('sales/:id') async sale(@Param('id') rawId: string, @Res() response: Response) {
+  @Get('sales/:id') async sale(
+    @Param('id') rawId: string,
+    @Res() response: Response,
+    @Req() request: Request,
+  ) {
+    await this.auth.store?.rateLimit(
+      `public-sales:${request.ip ?? 'unknown'}`,
+      PUBLIC_READ_RATE_LIMIT,
+    );
     const id = parseInput(z.uuid(), rawId);
     const published = await this.request(
       new URL(`/api/v1/events/${id}`, this.auth.config.CATALOG_URL),

@@ -2,6 +2,30 @@ import { seatRadius, type VenueMap } from '@eventflow/event-contracts';
 import type { Point, Rect, Viewport } from './types.js';
 
 const boundedScale = (scale: number) => Math.min(6, Math.max(0.01, scale));
+const HIT_CELL_SIZE = 40;
+type PlacedSeat = VenueMap['seats'][number];
+const hitGrids = new WeakMap<PlacedSeat[], Map<string, PlacedSeat[]>>();
+const cellFor = (coordinate: number) => Math.floor(coordinate / HIT_CELL_SIZE);
+
+export function indexSeatPositions(map: VenueMap): ReadonlyMap<string, PlacedSeat[]> {
+  const cached = hitGrids.get(map.seats);
+  if (cached) return cached;
+
+  const grid = new Map<string, PlacedSeat[]>();
+  for (const seat of map.seats) {
+    // Index each circle in every cell it touches, in original hit-test order.
+    for (let x = cellFor(seat.x - seatRadius); x <= cellFor(seat.x + seatRadius); x++) {
+      for (let y = cellFor(seat.y - seatRadius); y <= cellFor(seat.y + seatRadius); y++) {
+        const key = x + ',' + y;
+        const cell = grid.get(key);
+        if (cell) cell.push(seat);
+        else grid.set(key, [seat]);
+      }
+    }
+  }
+  hitGrids.set(map.seats, grid);
+  return grid;
+}
 
 export function createGridMap(rows: number, columns: number): VenueMap {
   if (
@@ -115,7 +139,10 @@ export function seatsInRect(map: VenueMap, rect: Rect): string[] {
 }
 
 export function hitSeat(map: VenueMap, point: Point): string | undefined {
-  return map.seats.find((s) => Math.hypot(s.x - point.x, s.y - point.y) <= seatRadius)?.seatId;
+  const key = cellFor(point.x) + ',' + cellFor(point.y);
+  return indexSeatPositions(map)
+    .get(key)
+    ?.find((seat) => (seat.x - point.x) ** 2 + (seat.y - point.y) ** 2 <= seatRadius ** 2)?.seatId;
 }
 
 export function fitViewport(

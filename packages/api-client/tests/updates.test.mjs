@@ -140,3 +140,111 @@ test('untrusted routes and malformed frames cannot open an external stream or ex
   assert.equal(source.closed, true);
   stop();
 });
+
+test('stops reconnecting after two consecutive pre-open failures without spamming onConnection(false)', async (context) => {
+  context.mock.timers.enable({ apis: ['setTimeout'] });
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => {
+    throw new TypeError('Failed to parse URL');
+  };
+  try {
+    const sources = [];
+    const states = [];
+    const stop = watchUpdates(path, {
+      createSource: () => {
+        const source = new Source();
+        sources.push(source);
+        return source;
+      },
+      onConnection: (value) => states.push(value),
+      onUpdate: () => {},
+    });
+    assert.deepEqual(states, [false]);
+    sources[0].onerror(new Event('error'));
+    await setImmediate();
+    context.mock.timers.tick(1300);
+    assert.equal(sources.length, 2);
+    sources[1].onerror(new Event('error'));
+    await setImmediate();
+    context.mock.timers.tick(60_000);
+    assert.equal(sources.length, 2);
+    assert.deepEqual(states, [false]);
+    stop();
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test('stops reconnecting immediately when HEAD probe sees 204, 404, 405, or non-SSE content-type', async (context) => {
+  context.mock.timers.enable({ apis: ['setTimeout'] });
+  const originalFetch = globalThis.fetch;
+  try {
+    for (const response of [
+      new Response(null, { status: 204 }),
+      new Response(null, { status: 404 }),
+      new Response(null, { status: 405 }),
+      new Response('<html></html>', { status: 200, headers: { 'content-type': 'text/html' } }),
+    ]) {
+      const probeCalls = [];
+      globalThis.fetch = async (url, init) => {
+        probeCalls.push({ url, init });
+        return response;
+      };
+      const sources = [];
+      const states = [];
+      const stop = watchUpdates(path, {
+        createSource: () => {
+          const source = new Source();
+          sources.push(source);
+          return source;
+        },
+        onConnection: (value) => states.push(value),
+        onUpdate: () => {},
+      });
+      sources[0].onerror(new Event('error'));
+      await setImmediate();
+      assert.equal(probeCalls.length, 1);
+      assert.equal(probeCalls[0].url, path);
+      assert.deepEqual(probeCalls[0].init, { method: 'HEAD', credentials: 'same-origin' });
+      context.mock.timers.tick(60_000);
+      assert.equal(sources.length, 1);
+      assert.deepEqual(states, [false]);
+      stop();
+    }
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test('preserves reconnects on transient 5xx responses and recovers on open + ready', async (context) => {
+  context.mock.timers.enable({ apis: ['setTimeout'] });
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => new Response(null, { status: 503 });
+  try {
+    const sources = [];
+    const states = [];
+    const stop = watchUpdates(path, {
+      createSource: () => {
+        const source = new Source();
+        sources.push(source);
+        return source;
+      },
+      onConnection: (value) => states.push(value),
+      onUpdate: () => {},
+    });
+    sources[0].onerror(new Event('error'));
+    await setImmediate();
+    context.mock.timers.tick(1300);
+    assert.equal(sources.length, 2);
+    sources[1].onerror(new Event('error'));
+    await setImmediate();
+    context.mock.timers.tick(2300);
+    assert.equal(sources.length, 3);
+    sources[2].dispatchEvent(new Event('open'));
+    sources[2].emit('ready');
+    assert.deepEqual(states, [false, true]);
+    stop();
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});

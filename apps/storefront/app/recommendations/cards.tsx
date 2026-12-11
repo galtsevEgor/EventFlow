@@ -1,17 +1,24 @@
 import type { RecommendationPage } from '@eventflow/event-contracts';
 import { EventCard } from '../event-card';
 
-const reasons = {
+export const recommendationReasons = {
   SIMILAR: 'Похоже на это мероприятие',
   INTERESTS: 'По вашим интересам',
   FAVORITES: 'С учётом избранного',
   UPCOMING: 'Ближайшее мероприятие',
-};
-export function RecommendationCards({ items }: { items: RecommendationPage['items'] }) {
+} satisfies Record<RecommendationPage['items'][number]['reason'], string>;
+
+export function RecommendationCards({
+  items,
+  className = 'recommendations-grid',
+}: {
+  items: RecommendationPage['items'];
+  className?: string;
+}) {
   return (
-    <div className="recommendations-grid">
+    <div className={className}>
       {items.map(({ event, reason }) => (
-        <EventCard event={event} key={event.id} reason={reasons[reason]} />
+        <EventCard event={event} key={event.id} reason={recommendationReasons[reason]} />
       ))}
     </div>
   );

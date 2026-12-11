@@ -18,7 +18,7 @@ export class WaitlistProxy {
     'api/v1/organizations/:org/events/:id/waitlist',
   ])
   async proxy(@Req() req: Request, @Res() res: Response) {
-    const id = '[a-f0-9-]{36}',
+    const id = '[0-9a-fA-F-]{36}',
       path = req.path;
     const publicRead =
       req.method === 'GET' && new RegExp('^/api/v1/events/' + id + '/waitlist$').test(path);

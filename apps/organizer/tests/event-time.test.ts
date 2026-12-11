@@ -21,7 +21,9 @@ describe('event schedule conversion', () => {
     expect(localTimeToUtc(local.value, 'Europe/Chisinau', local.offset)).toBe(
       '2030-06-01T16:00:00.000Z',
     );
-    expect(() => localTimeToUtc(local.value, 'Invalid/Zone', '')).toThrow();
+    expect(() => localTimeToUtc(local.value, 'Invalid/Zone', '')).toThrow('часовой пояс');
+    expect(utcToLocal('not-a-date', 'Europe/Chisinau')).toEqual({ value: '', offset: '' });
+    expect(utcToLocal('2030-06-01T16:00:00Z', 'Invalid/Zone')).toEqual({ value: '', offset: '' });
   });
   it('converts decimal money to integer cents without accepting fractions of cents', () => {
     expect(parsePrice('19,90')).toBe(1990);

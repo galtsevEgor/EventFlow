@@ -2,10 +2,7 @@ import type { Schemas } from '@eventflow/api-client';
 import type { AnalyticsReportData, RecommendationPage } from '@eventflow/event-contracts';
 
 export function isDemoMode(): boolean {
-  return (
-    process.env.EVENTFLOW_DEMO_MODE === 'true' ||
-    (process.env.VERCEL === '1' && !process.env.BFF_URL && !process.env.CATALOG_URL)
-  );
+  return process.env.EVENTFLOW_DEMO_MODE === 'true';
 }
 
 export const DEMO_ORG_ID = '11111111-1111-4111-8111-111111111111';
@@ -221,6 +218,15 @@ export const DEMO_INTERESTS = [
   { id: 'classical', title: 'Неоклассика' },
   { id: 'vinyl', title: 'Виниловые сессии' },
 ];
+
+export const DEMO_EVENT_INTERESTS: Record<string, string[]> = {
+  '33333333-3333-4333-8333-000000000001': ['jazz', 'vinyl'],
+  '33333333-3333-4333-8333-000000000002': ['cinema'],
+  '33333333-3333-4333-8333-000000000003': ['theater'],
+  '33333333-3333-4333-8333-000000000004': ['electronic', 'classical'],
+  '33333333-3333-4333-8333-000000000005': ['vinyl', 'jazz', 'electronic'],
+  '33333333-3333-4333-8333-000000000006': ['classical'],
+};
 
 export const DEMO_MEMBERS: Schemas['Member'][] = [
   {
@@ -442,8 +448,8 @@ export function buildDemoProductAnalytics(
       confirmed: conf,
       clicks,
       searchImpressions: sImp,
-      conversion: views > 0 ? Number((conf / views).toFixed(3)) : null,
-      ctr: sImp > 0 ? Number((clicks / sImp).toFixed(3)) : null,
+      conversion: imp > 0 ? Math.min(1, Number((conf / imp).toFixed(3))) : null,
+      ctr: sImp > 0 ? Math.min(1, Number((clicks / sImp).toFixed(3))) : null,
       groups: currentGroups,
     },
     previous: {
@@ -453,8 +459,8 @@ export function buildDemoProductAnalytics(
       confirmed: pConf,
       clicks: pClicks,
       searchImpressions: pSImp,
-      conversion: pViews > 0 ? Number((pConf / pViews).toFixed(3)) : null,
-      ctr: pSImp > 0 ? Number((pClicks / pSImp).toFixed(3)) : null,
+      conversion: pImp > 0 ? Math.min(1, Number((pConf / pImp).toFixed(3))) : null,
+      ctr: pSImp > 0 ? Math.min(1, Number((pClicks / pSImp).toFixed(3))) : null,
       groups: prevGroups,
     },
     status: {

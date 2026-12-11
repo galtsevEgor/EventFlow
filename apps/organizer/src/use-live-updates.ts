@@ -7,7 +7,10 @@ export function useLiveUpdates(path: string, refresh: () => Promise<unknown>) {
     () =>
       watchUpdates(path, {
         onUpdate: refresh,
-        onConnection: (connected) => setConnection({ path, connected }),
+        onConnection: (connected) =>
+          setConnection((prev) =>
+            prev && prev.path === path && prev.connected === connected ? prev : { path, connected },
+          ),
       }),
     [path, refresh],
   );

@@ -5,6 +5,7 @@ import {
   type OfflineResult,
 } from '@eventflow/event-contracts';
 import { createVaultKey, hash, sealCredential, type SealedCredential } from './crypto';
+
 export type Snapshot = {
   id: string;
   actorSubject: string;
@@ -31,11 +32,15 @@ export type Scan = {
 };
 type Meta = { id: string; value: string };
 type Vault = { id: string; key: CryptoKey };
+type LockFn = (name: string, run: () => Promise<void>) => Promise<void>;
+
 export class GateDatabase extends Dexie {
   meta!: EntityTable<Meta, 'id'>;
   vaults!: EntityTable<Vault, 'id'>;
   snapshots!: EntityTable<Snapshot, 'id'>;
   scans!: EntityTable<Scan, 'requestId'>;
+  private readonly noticeListeners = new Set<(message: string) => void>();
+
   constructor(name = 'eventflow-gate') {
     super(name);
     this.version(1).stores({
@@ -49,7 +54,28 @@ export class GateDatabase extends Dexie {
       scans:
         '&requestId,[actorSubject+eventId],[actorSubject+state],[actorSubject+eventId+credentialHash],capturedAt,[actorSubject+capturedAt]',
     });
+    this.on('versionchange', () => {
+      this.close();
+      this.emitNotice('База данных сканера обновилась в другой вкладке. Обновите страницу.');
+    });
+    this.on('blocked', () => {
+      this.emitNotice('Закройте другие вкладки сканера, чтобы завершить обновление хранилища.');
+    });
   }
+
+  onNotice(listener: (message: string) => void) {
+    this.noticeListeners.add(listener);
+    return () => {
+      this.noticeListeners.delete(listener);
+    };
+  }
+
+  private emitNotice(message: string) {
+    for (const listener of this.noticeListeners) {
+      listener(message);
+    }
+  }
+
   async device() {
     return this.transaction('rw', this.meta, async () => {
       const row = await this.meta.get('device');
@@ -178,13 +204,30 @@ export class GateDatabase extends Dexie {
       .equals([actorSubject, eventId])
       .modify({ blocked: true });
   }
-  async discard(actorSubject: string, eventId: string) {
-    return this.transaction('rw', this.meta, this.scans, this.snapshots, async () => {
-      if ((await this.activeActor()) !== actorSubject)
-        throw new Error('Аккаунт изменился. Данные не удалены.');
-      await this.scans.where('[actorSubject+eventId]').equals([actorSubject, eventId]).delete();
-      await this.snapshots.where('[actorSubject+eventId]').equals([actorSubject, eventId]).delete();
-    });
+  async discard(
+    actorSubject: string,
+    eventId: string,
+    lock: LockFn | undefined = typeof navigator !== 'undefined' && navigator.locks
+      ? async (name, run) => {
+          await navigator.locks.request(name, run);
+        }
+      : undefined,
+  ) {
+    const run = () =>
+      this.transaction('rw', this.meta, this.scans, this.snapshots, async () => {
+        if ((await this.activeActor()) !== actorSubject)
+          throw new Error('Аккаунт изменился. Данные не удалены.');
+        await this.scans.where('[actorSubject+eventId]').equals([actorSubject, eventId]).delete();
+        await this.snapshots
+          .where('[actorSubject+eventId]')
+          .equals([actorSubject, eventId])
+          .delete();
+      });
+    if (lock) {
+      await lock('eventflow-gate-sync:' + actorSubject, run);
+    } else {
+      await run();
+    }
   }
 }
 export function scanAad(

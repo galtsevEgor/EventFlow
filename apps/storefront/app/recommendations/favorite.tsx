@@ -1,13 +1,22 @@
 'use client';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useEffect, useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { motion, useReducedMotion } from 'motion/react';
 import { Heart } from 'lucide-react';
 import { unwrap } from '@eventflow/api-client';
 import { recommendationProfileSchema } from '@eventflow/event-contracts';
 import { Alert, Button } from '@eventflow/ui';
-import { BookingProvider, useBuyer } from '../booking/client';
+import '../account-page.css';
+import { QueryProvider, useBuyer } from '../booking/client';
+
+const SPRING_TACTILE = { type: 'spring' as const, stiffness: 420, damping: 32, mass: 0.55 };
 
 function Favorite({ id, actor }: { id: string; actor: string }) {
   const { api } = useBuyer();
+  const cache = useQueryClient();
+  const reduced = useReducedMotion();
+  const [popped, setPopped] = useState(false);
+
   const profile = useQuery({
     queryKey: ['recommendation-profile', actor],
     queryFn: async ({ signal }) =>
@@ -15,7 +24,9 @@ function Favorite({ id, actor }: { id: string; actor: string }) {
         unwrap(await api.client.GET('/api/v1/recommendations/profile', { signal })),
       ),
   });
+
   const saved = profile.data?.favorites.some((item) => item.eventId === id) ?? false;
+
   const mutation = useMutation({
     mutationFn: async () => {
       const result = saved
@@ -27,24 +38,39 @@ function Favorite({ id, actor }: { id: string; actor: string }) {
           });
       return recommendationProfileSchema.parse(unwrap(result));
     },
-    onSuccess: () => {
-      void profile.refetch();
+    onSuccess: (updated) => {
+      const nowSaved = updated.favorites.some((item) => item.eventId === id);
+      setPopped(nowSaved);
+      cache.setQueryData(['recommendation-profile', actor], updated);
+      void cache.invalidateQueries({ queryKey: ['personal-recommendations', actor] });
     },
   });
+
   return (
     <div className="favorite-control">
       <Button
         variant="secondary"
         aria-pressed={saved}
-        disabled={!profile.data || mutation.isPending || profile.isFetching}
+        disabled={!profile.data || mutation.isPending}
         onClick={() => mutation.mutate()}
       >
-        <Heart
-          size={15}
-          strokeWidth={2}
-          fill={saved ? 'currentColor' : 'none'}
+        <motion.span
+          className="favorite-heart-icon"
           aria-hidden="true"
-        />
+          animate={!reduced && saved && popped ? { scale: [1, 1.28, 1] } : { scale: 1 }}
+          transition={
+            !reduced && saved && popped
+              ? { duration: 0.36, times: [0, 0.45, 1], ease: [0.22, 1, 0.36, 1] }
+              : SPRING_TACTILE
+          }
+        >
+          <Heart
+            size={15}
+            strokeWidth={2}
+            fill={saved ? 'currentColor' : 'none'}
+            aria-hidden="true"
+          />
+        </motion.span>
         {saved ? 'Убрать из избранного' : 'В избранное'}
       </Button>
       {profile.isError && (
@@ -56,16 +82,45 @@ function Favorite({ id, actor }: { id: string; actor: string }) {
     </div>
   );
 }
+
+function GuestFavoriteLink({ id }: { id: string }) {
+  const [target, setTarget] = useState(`/events/${id}`);
+  useEffect(() => {
+    const full = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+    setTarget(full || `/events/${id}`);
+  }, [id]);
+
+  return (
+    <div className="favorite-control">
+      <a
+        className="ef-button ef-button--secondary favorite-guest-link"
+        href={`/api/v1/auth/login?returnTo=${encodeURIComponent(target)}`}
+      >
+        <Heart size={15} strokeWidth={2} aria-hidden="true" />
+        Войти для избранного
+      </a>
+    </div>
+  );
+}
+
 function Gate({ id }: { id: string }) {
   const { session } = useBuyer();
-  return session.data?.user?.emailVerified ? (
-    <Favorite key={session.data.user.sub} id={id} actor={session.data.user.sub} />
-  ) : null;
+  if (session.isPending) return null;
+  if (session.isError || !session.data.user) return <GuestFavoriteLink id={id} />;
+  if (!session.data.user.emailVerified) {
+    return (
+      <div className="favorite-control">
+        <span className="muted favorite-verify-note">Подтвердите email для избранного</span>
+      </div>
+    );
+  }
+  return <Favorite key={session.data.user.sub} id={id} actor={session.data.user.sub} />;
 }
+
 export function FavoriteButton({ id }: { id: string }) {
   return (
-    <BookingProvider>
+    <QueryProvider>
       <Gate id={id} />
-    </BookingProvider>
+    </QueryProvider>
   );
 }

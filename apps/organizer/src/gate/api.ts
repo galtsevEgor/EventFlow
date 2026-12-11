@@ -17,15 +17,39 @@ export async function gateRequest(
     ...(body ? { body: JSON.stringify(body) } : {}),
     signal: AbortSignal.timeout(GATE_REQUEST_TIMEOUT_MS),
   });
-  const result = (await response.json()) as { message?: string; code?: string };
-  if (!response.ok)
+  const text = await response.text();
+  let parsed: { message?: unknown; code?: unknown } | null = null;
+  if (text) {
+    try {
+      const value: unknown = JSON.parse(text);
+      if (value && typeof value === 'object') {
+        parsed = value as { message?: unknown; code?: unknown };
+      }
+    } catch {
+      // Server returned non-JSON body (e.g. proxy HTML/text); handle via HTTP status below.
+    }
+  }
+  if (!response.ok) {
+    const message =
+      typeof parsed?.message === 'string' && parsed.message.trim()
+        ? parsed.message
+        : response.status === 401
+          ? 'Сессия истекла. Войдите снова.'
+          : response.status === 403
+            ? 'Недостаточно прав или устарела защита запроса. Обновите страницу.'
+            : 'Синхронизация временно недоступна.';
     throw new GateSyncError(
       response.status,
-      result.message ?? 'Синхронизация временно недоступна.',
-      typeof result.code === 'string' ? result.code : undefined,
+      message,
+      typeof parsed?.code === 'string' ? parsed.code : undefined,
     );
-  return result as unknown;
+  }
+  if (!parsed) {
+    throw new GateSyncError(response.status, 'Сервер вернул некорректный ответ.');
+  }
+  return parsed as unknown;
 }
+
 export async function gateSession() {
   return api.getSession();
 }

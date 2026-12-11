@@ -7,13 +7,16 @@ import {
   type PrecacheEntry,
 } from 'workbox-precaching';
 import { NavigationRoute, registerRoute } from 'workbox-routing';
+
 declare const self: ServiceWorkerGlobalScope & { __WB_MANIFEST: (PrecacheEntry | string)[] };
+
 // The navigation handler is limited to the gate. Private APIs always use the network.
 precacheAndRoute(self.__WB_MANIFEST);
 cleanupOutdatedCaches();
 registerRoute(
   new NavigationRoute(createHandlerBoundToURL('/organizer/index.html'), {
     allowlist: [/^\/organizer\/gate(?:\/|$)/],
+    denylist: [/^\/api\//],
   }),
 );
 clientsClaim();

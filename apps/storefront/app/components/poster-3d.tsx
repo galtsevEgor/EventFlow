@@ -1,175 +1,136 @@
 'use client';
 
-import { type PointerEvent, type ReactNode, useEffect, useRef } from 'react';
+import { useEffect, useRef, type CSSProperties, type PointerEvent, type ReactNode } from 'react';
+import { motion } from 'motion/react';
+import { useReducedMotion } from './use-reduced-motion';
 
-type CoverItem = {
-  id: string;
-  coverId: string | null;
-};
+type Tilt = { x: number; y: number; glare: number };
+const rest: Tilt = { x: 0, y: 0, glare: 0 };
 
-type MotionTarget = {
-  px: number;
-  py: number;
-  gx: number;
-  gy: number;
-  go: number;
-};
+function usePointerTilt(enabled: boolean, paint: (element: HTMLDivElement, tilt: Tilt) => void) {
+  const ref = useRef<HTMLDivElement>(null);
+  const rect = useRef<DOMRect | null>(null);
+  const measuredScroll = useRef({ x: 0, y: 0 });
+  const frame = useRef<number | null>(null);
+  const current = useRef(rest);
+  const target = useRef(rest);
 
-const REST_STATE: MotionTarget = { px: 0, py: 0, gx: 50, gy: 40, go: 0 };
-
-function isReducedMotion(): boolean {
-  return (
-    typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  );
-}
-
-/**
- * Interactive 3D showcase stage that drives the blurred ambient poster plane behind
- * the showcase, layered poster deck perspective, glare sheen, and scroll depth.
- */
-export function PosterStage3D({
-  covers,
-  activeId,
-  className = '',
-  children,
-}: {
-  covers: CoverItem[];
-  activeId: string;
-  className?: string;
-  children: ReactNode;
-}) {
-  const stageRef = useRef<HTMLDivElement>(null);
-  const targetRef = useRef<MotionTarget>({ ...REST_STATE });
-  const currentRef = useRef<MotionTarget>({ ...REST_STATE });
-  const rafRef = useRef<number | null>(null);
+  function measure() {
+    rect.current = ref.current?.getBoundingClientRect() ?? null;
+    measuredScroll.current = { x: window.scrollX, y: window.scrollY };
+  }
 
   useEffect(() => {
-    const el = stageRef.current;
-    if (!el || isReducedMotion()) return;
-
-    const updateScroll = () => {
-      const rect = el.getBoundingClientRect();
-      const vh = window.innerHeight || 900;
-      const raw = (rect.top + rect.height / 2 - vh / 2) / vh;
-      const clamped = Math.max(-1, Math.min(1, raw));
-      el.style.setProperty('--p3d-scroll-rx', `${(-clamped * 2.4).toFixed(2)}deg`);
-      el.style.setProperty('--p3d-scroll-y', `${(clamped * 12).toFixed(1)}px`);
-    };
-
-    updateScroll();
-    window.addEventListener('scroll', updateScroll, { passive: true });
-    window.addEventListener('resize', updateScroll, { passive: true });
-
+    const element = ref.current;
+    if (!enabled || !element) return;
+    const preference = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const observer = new ResizeObserver(() => {
+      if (rect.current) measure();
+    });
+    observer.observe(element);
+    function reset() {
+      if (frame.current !== null) cancelAnimationFrame(frame.current);
+      frame.current = null;
+      rect.current = null;
+      current.current = rest;
+      target.current = rest;
+      paint(element!, rest);
+    }
+    preference.addEventListener('change', reset);
     return () => {
-      window.removeEventListener('scroll', updateScroll);
-      window.removeEventListener('resize', updateScroll);
-      if (rafRef.current !== null) {
-        cancelAnimationFrame(rafRef.current);
-        rafRef.current = null;
-      }
+      observer.disconnect();
+      preference.removeEventListener('change', reset);
+      reset();
     };
-  }, []);
+  }, [enabled, paint]);
 
-  function scheduleLerp() {
-    if (rafRef.current !== null) return;
-    const step = () => {
-      const el = stageRef.current;
-      if (!el) {
-        rafRef.current = null;
-        return;
-      }
-      const cur = currentRef.current;
-      const tgt = targetRef.current;
-      const k = 0.14;
-      cur.px += (tgt.px - cur.px) * k;
-      cur.py += (tgt.py - cur.py) * k;
-      cur.gx += (tgt.gx - cur.gx) * k;
-      cur.gy += (tgt.gy - cur.gy) * k;
-      cur.go += (tgt.go - cur.go) * k;
-
-      el.style.setProperty('--p3d-rx', `${(-cur.py * 5.2).toFixed(2)}deg`);
-      el.style.setProperty('--p3d-ry', `${(cur.px * 7.2).toFixed(2)}deg`);
-      el.style.setProperty('--p3d-bg-x', `${(-cur.px * 22).toFixed(1)}px`);
-      el.style.setProperty('--p3d-bg-y', `${(-cur.py * 16).toFixed(1)}px`);
-      el.style.setProperty('--p3d-glare-x', `${cur.gx.toFixed(1)}%`);
-      el.style.setProperty('--p3d-glare-y', `${cur.gy.toFixed(1)}%`);
-      el.style.setProperty('--p3d-glare-o', `${cur.go.toFixed(3)}`);
-      el.style.setProperty('--p3d-shadow-x', `${(-cur.px * 12).toFixed(1)}px`);
-      el.style.setProperty('--p3d-shadow-y', `${(-cur.py * 8 + 18).toFixed(1)}px`);
-
+  function schedule() {
+    if (frame.current !== null) return;
+    function draw() {
+      frame.current = null;
+      if (!ref.current) return;
+      const next = target.current;
+      const previous = current.current;
       const settled =
-        Math.abs(tgt.px - cur.px) < 0.001 &&
-        Math.abs(tgt.py - cur.py) < 0.001 &&
-        Math.abs(tgt.go - cur.go) < 0.002;
-      if (settled) {
-        rafRef.current = null;
-      } else {
-        rafRef.current = requestAnimationFrame(step);
-      }
-    };
-    rafRef.current = requestAnimationFrame(step);
+        Math.max(
+          Math.abs(next.x - previous.x),
+          Math.abs(next.y - previous.y),
+          Math.abs(next.glare - previous.glare),
+        ) < 0.002;
+      current.current = settled
+        ? next
+        : {
+            x: previous.x + (next.x - previous.x) * 0.22,
+            y: previous.y + (next.y - previous.y) * 0.22,
+            glare: previous.glare + (next.glare - previous.glare) * 0.22,
+          };
+      paint(ref.current, current.current);
+      if (!settled) frame.current = requestAnimationFrame(draw);
+    }
+    frame.current = requestAnimationFrame(draw);
   }
 
-  function handleMove(event: PointerEvent<HTMLDivElement>) {
-    if (event.pointerType !== 'mouse' || isReducedMotion()) return;
-    const el = stageRef.current;
-    if (!el) return;
-    const rect = el.getBoundingClientRect();
-    const nx = (event.clientX - rect.left) / Math.max(1, rect.width);
-    const ny = (event.clientY - rect.top) / Math.max(1, rect.height);
-    targetRef.current = {
-      px: nx - 0.5,
-      py: ny - 0.5,
-      gx: nx * 100,
-      gy: ny * 100,
-      go: 0.24,
-    };
-    scheduleLerp();
+  function canTilt(event: PointerEvent<HTMLDivElement>) {
+    return (
+      enabled &&
+      event.pointerType === 'mouse' &&
+      !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    );
   }
 
-  function handleLeave() {
-    if (isReducedMotion()) return;
-    targetRef.current = { ...REST_STATE };
-    scheduleLerp();
-  }
+  return {
+    ref,
+    onPointerEnter(event: PointerEvent<HTMLDivElement>) {
+      if (canTilt(event)) measure();
+    },
+    onPointerMove(event: PointerEvent<HTMLDivElement>) {
+      if (!rect.current || !enabled) return;
+      const { left, top, width, height } = rect.current;
+      const clamp = (value: number) => Math.max(-0.5, Math.min(0.5, value));
+      target.current = {
+        x: clamp(
+          (event.clientX - left + window.scrollX - measuredScroll.current.x) / Math.max(width, 1) -
+            0.5,
+        ),
+        y: clamp(
+          (event.clientY - top + window.scrollY - measuredScroll.current.y) / Math.max(height, 1) -
+            0.5,
+        ),
+        glare: 1,
+      };
+      schedule();
+    },
+    onPointerLeave() {
+      if (!rect.current) return;
+      rect.current = null;
+      target.current = rest;
+      schedule();
+    },
+  };
+}
 
-  const uniqueCovers = covers.filter(
-    (item, idx, arr) =>
-      Boolean(item.coverId) && arr.findIndex((other) => other.id === item.id) === idx,
-  );
+function paintPosterTilt(element: HTMLDivElement, { x, y, glare }: Tilt) {
+  element.style.setProperty('--tilt-x', y.toFixed(4));
+  element.style.setProperty('--tilt-y', x.toFixed(4));
+  element.style.setProperty('--glare-x', `${(x * 52).toFixed(2)}%`);
+  element.style.setProperty('--glare-y', `${(y * 52).toFixed(2)}%`);
+  element.style.setProperty('--glare-o', (glare * 0.24).toFixed(3));
+}
 
+function paintDetailTilt(element: HTMLDivElement, { x, y }: Tilt) {
+  element.style.setProperty('--detail-x', `${(-x * 22).toFixed(2)}px`);
+  element.style.setProperty('--detail-y', `${(-y * 14).toFixed(2)}px`);
+}
+
+export function PosterStage3D({ children }: { children: ReactNode }) {
+  const tilt = usePointerTilt(true, paintPosterTilt);
   return (
-    <div
-      ref={stageRef}
-      className={`featured-stage ${className}`.trim()}
-      onPointerMove={handleMove}
-      onPointerLeave={handleLeave}
-    >
-      {uniqueCovers.length > 0 && (
-        <div className="featured-ambient-bg" aria-hidden="true">
-          {uniqueCovers.map((item) => (
-            <img
-              key={item.id}
-              className="featured-ambient-img"
-              data-active={item.id === activeId ? 'true' : 'false'}
-              src={`/api/v1/covers/${item.coverId}`}
-              alt=""
-              width={1200}
-              height={800}
-              loading="eager"
-            />
-          ))}
-          <div className="featured-ambient-scrim" />
-        </div>
-      )}
-      <div className="featured-stage-content">{children}</div>
+    <div className="featured-stage" {...tilt}>
+      {children}
     </div>
   );
 }
 
-/**
- * Lightweight 3D perspective tilt wrapper with subtle specular glare for poster frames.
- */
 export function PosterTilt({
   children,
   className = '',
@@ -179,119 +140,54 @@ export function PosterTilt({
   className?: string;
   maxDeg?: number;
 }) {
-  const ref = useRef<HTMLDivElement>(null);
-
-  function handleMove(event: PointerEvent<HTMLDivElement>) {
-    if (event.pointerType !== 'mouse' || isReducedMotion()) return;
-    const el = ref.current;
-    if (!el) return;
-    const rect = el.getBoundingClientRect();
-    const nx = (event.clientX - rect.left) / Math.max(1, rect.width);
-    const ny = (event.clientY - rect.top) / Math.max(1, rect.height);
-    const rx = (0.5 - ny) * maxDeg * 2;
-    const ry = (nx - 0.5) * maxDeg * 2;
-    el.style.setProperty('--tilt-rx', `${rx.toFixed(2)}deg`);
-    el.style.setProperty('--tilt-ry', `${ry.toFixed(2)}deg`);
-    el.style.setProperty('--glare-x', `${(nx * 100).toFixed(1)}%`);
-    el.style.setProperty('--glare-y', `${(ny * 100).toFixed(1)}%`);
-    el.style.setProperty('--glare-o', '0.22');
-  }
-
-  function handleLeave() {
-    const el = ref.current;
-    if (!el) return;
-    el.style.setProperty('--tilt-rx', '0deg');
-    el.style.setProperty('--tilt-ry', '0deg');
-    el.style.setProperty('--glare-o', '0');
-  }
-
+  const tilt = usePointerTilt(true, paintPosterTilt);
   return (
-    <div
-      ref={ref}
-      className={`poster-tilt ${className}`.trim()}
-      onPointerMove={handleMove}
-      onPointerLeave={handleLeave}
-    >
-      {children}
-      <div className="poster-glare" aria-hidden="true" />
+    <div className="poster-tilt-target" {...tilt}>
+      <div
+        className={`poster-tilt ${className}`.trim()}
+        style={{ '--tilt-angle': `${2 * maxDeg}deg` } as CSSProperties}
+      >
+        {children}
+        <div className="poster-glare" aria-hidden="true" />
+      </div>
     </div>
   );
 }
 
-/**
- * Atmospheric 3D background poster depth container for event detail pages.
- */
 export function DetailBackdrop3D({
   coverId,
-  className = '',
   children,
 }: {
   coverId: string | null;
-  className?: string;
   children: ReactNode;
 }) {
-  const ref = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const el = ref.current;
-    if (!el || !coverId || isReducedMotion()) return;
-
-    const updateScroll = () => {
-      const rect = el.getBoundingClientRect();
-      const vh = window.innerHeight || 900;
-      const raw = (rect.top + rect.height / 2 - vh / 2) / vh;
-      const clamped = Math.max(-1, Math.min(1, raw));
-      el.style.setProperty('--d3d-scroll-y', `${(clamped * 16).toFixed(1)}px`);
-    };
-
-    updateScroll();
-    window.addEventListener('scroll', updateScroll, { passive: true });
-    window.addEventListener('resize', updateScroll, { passive: true });
-    return () => {
-      window.removeEventListener('scroll', updateScroll);
-      window.removeEventListener('resize', updateScroll);
-    };
-  }, [coverId]);
-
-  function handleMove(event: PointerEvent<HTMLDivElement>) {
-    if (!coverId || event.pointerType !== 'mouse' || isReducedMotion()) return;
-    const el = ref.current;
-    if (!el) return;
-    const rect = el.getBoundingClientRect();
-    const dx = (event.clientX - rect.left) / Math.max(1, rect.width) - 0.5;
-    const dy = (event.clientY - rect.top) / Math.max(1, rect.height) - 0.5;
-    el.style.setProperty('--d3d-bg-x', `${(-dx * 22).toFixed(1)}px`);
-    el.style.setProperty('--d3d-bg-y', `${(-dy * 14).toFixed(1)}px`);
-  }
-
-  function handleLeave() {
-    const el = ref.current;
-    if (!el) return;
-    el.style.setProperty('--d3d-bg-x', '0px');
-    el.style.setProperty('--d3d-bg-y', '0px');
-  }
-
+  const tilt = usePointerTilt(Boolean(coverId), paintDetailTilt);
+  const reduced = useReducedMotion();
   return (
-    <div
-      ref={ref}
-      className={`detail-hero-stage ${className}`.trim()}
-      onPointerMove={handleMove}
-      onPointerLeave={handleLeave}
+    <motion.div
+      className="detail-hero-stage"
+      initial={reduced ? false : { opacity: 0.86, y: 5 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.22, ease: 'easeOut' }}
+      {...tilt}
     >
-      {coverId && (
-        <div className="detail-ambient-bg" aria-hidden="true">
-          <img
-            className="detail-ambient-img"
-            src={`/api/v1/covers/${coverId}`}
-            alt=""
-            width={1200}
-            height={800}
-            loading="eager"
-          />
-          <div className="detail-ambient-scrim" />
-        </div>
-      )}
+      {coverId && <div className="detail-ambient-bg" aria-hidden="true" />}
       <div className="detail-hero-inner">{children}</div>
-    </div>
+    </motion.div>
+  );
+}
+
+export function DetailInfo({ children }: { children: ReactNode }) {
+  const reduced = useReducedMotion();
+  return (
+    <motion.aside
+      className="event-info"
+      aria-label="Время и место"
+      initial={reduced ? false : { opacity: 0.84, y: 5 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ delay: 0.08, duration: 0.24, ease: 'easeOut' }}
+    >
+      {children}
+    </motion.aside>
   );
 }

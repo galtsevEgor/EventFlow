@@ -37,6 +37,13 @@ export class AnalyticsController {
     @Inject(AnalyticsProjection) private readonly projection: AnalyticsProjection,
     @Inject(WaitlistReport) private readonly waitlist: WaitlistReport,
   ) {}
+
+  private async verifiedUser(auth: string | undefined) {
+    const user = await this.tokens.user(auth);
+    if (user.emailVerified === false)
+      throw new ApiError(403, 'EMAIL_UNVERIFIED', 'Подтвердите email.');
+    return user;
+  }
   @Post('internal/analytics/events')
   @HttpCode(202)
   async events(@Headers('authorization') auth: string | undefined, @Body() input: unknown) {
@@ -56,7 +63,7 @@ export class AnalyticsController {
     @Query() input: unknown,
     @Res({ passthrough: true }) response: Response,
   ) {
-    const user = await this.tokens.user(auth),
+    const user = await this.verifiedUser(auth),
       organizationId = parseInput(z.uuid(), id),
       query = parseInput(analyticsPeriodSchema, input);
     await requirePolicy(this.config.CATALOG_URL, await this.policy.token(), {
@@ -82,7 +89,7 @@ export class AnalyticsController {
     @Query() input: unknown,
     @Res({ passthrough: true }) response: Response,
   ) {
-    const user = await this.tokens.user(auth),
+    const user = await this.verifiedUser(auth),
       organizationId = parseInput(z.uuid(), id),
       query = parseInput(
         analyticsPeriodSchema.refine(

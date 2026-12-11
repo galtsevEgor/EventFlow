@@ -2,10 +2,9 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Suspense } from 'react';
 import { ArrowDownRight, ArrowLeft, Calendar, Clock, MapPin } from 'lucide-react';
-import { MagneticButton } from '@eventflow/ui/motion';
 import { getEvent } from '../../catalog-api';
-import { DetailBackdrop3D, PosterTilt } from '../../components/poster-3d';
-import { formatEventDateTime } from '../../format';
+import { DetailBackdrop3D, DetailInfo, PosterTilt } from '../../components/poster-3d';
+import { formatEventDateTime, publicEventTimeZone } from '../../format';
 import { SalePanel } from '../../sale-panel';
 import { SimilarEvents } from '../../recommendations/similar';
 import { FavoriteButton } from '../../recommendations/favorite';
@@ -28,6 +27,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 export default async function EventPage({ params }: Props) {
   const event = await getEvent((await params).id);
+  const timeZone = publicEventTimeZone(event.timeZone);
   const origin = process.env.PUBLIC_ORIGIN ?? 'http://127.0.0.1:18000';
   const structured = {
     '@context': 'https://schema.org',
@@ -75,22 +75,22 @@ export default async function EventPage({ params }: Props) {
                   alt={`Афиша: ${event.title}`}
                   width={1200}
                   height={800}
-                  fetchPriority="high"
+                  decoding="async"
                 />
               </PosterTilt>
             )}
-            <aside className="event-info" aria-label="Время и место">
+            <DetailInfo>
               <div>
                 <h2>Когда и где</h2>
                 <p className="event-info-row">
                   <Calendar size={16} strokeWidth={1.9} aria-hidden="true" />
                   <time dateTime={event.startsAt}>
-                    {formatEventDateTime(event.startsAt, event.timeZone)}
+                    {formatEventDateTime(event.startsAt, timeZone)}
                   </time>
                 </p>
                 <p className="event-info-row muted">
                   <Clock size={15} strokeWidth={1.9} aria-hidden="true" />
-                  Часовой пояс: {event.timeZone}
+                  Часовой пояс: {timeZone}
                 </p>
                 <p className="event-info-row">
                   <MapPin size={16} strokeWidth={1.9} aria-hidden="true" />
@@ -99,20 +99,18 @@ export default async function EventPage({ params }: Props) {
                   </span>
                 </p>
               </div>
-              <MagneticButton strength={0.14} className="event-booking-magnetic">
-                <a className="event-booking-link" href="#booking">
-                  К билетам
-                  <ArrowDownRight size={16} strokeWidth={2} aria-hidden="true" />
-                </a>
-              </MagneticButton>
-            </aside>
+              <a className="event-booking-link" href="#booking">
+                К билетам
+                <ArrowDownRight size={16} strokeWidth={2} aria-hidden="true" />
+              </a>
+            </DetailInfo>
           </div>
         </DetailBackdrop3D>
         <section className="event-booking" id="booking" aria-labelledby="booking-title">
           <h2 id="booking-title" tabIndex={-1}>
             Билеты и места
           </h2>
-          <SalePanel id={event.id} timeZone={event.timeZone} />
+          <SalePanel id={event.id} timeZone={timeZone} />
         </section>
         <div className="event-story">
           <h2>О мероприятии</h2>

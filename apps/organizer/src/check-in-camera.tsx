@@ -42,17 +42,25 @@ export function CheckInCamera({ onCode }: { onCode: (code: string) => void }) {
         if (!context) throw new Error('Canvas unavailable');
         setState('READY');
         timer = setInterval(() => {
-          if (!element.videoWidth || element.readyState < 2) return;
-          const width = Math.min(640, element.videoWidth);
-          const height = Math.round((width * element.videoHeight) / element.videoWidth);
-          if (canvas.width !== width) canvas.width = width;
-          if (canvas.height !== height) canvas.height = height;
-          context.drawImage(element, 0, 0, width, height);
-          const frame = context.getImageData(0, 0, width, height);
-          const result = jsQR(frame.data, width, height, { inversionAttempts: 'dontInvert' });
-          if (result && /^[A-Za-z0-9_-]{32}$/.test(result.data)) {
-            stop();
-            onCode(result.data);
+          if (cancelled || !element.videoWidth || !element.videoHeight || element.readyState < 2)
+            return;
+          try {
+            const width = Math.min(640, element.videoWidth);
+            const height = Math.max(
+              1,
+              Math.round((width * element.videoHeight) / element.videoWidth),
+            );
+            if (canvas.width !== width) canvas.width = width;
+            if (canvas.height !== height) canvas.height = height;
+            context.drawImage(element, 0, 0, width, height);
+            const frame = context.getImageData(0, 0, width, height);
+            const result = jsQR(frame.data, width, height, { inversionAttempts: 'dontInvert' });
+            if (result && /^[A-Za-z0-9_-]{32}$/.test(result.data)) {
+              stop();
+              onCode(result.data);
+            }
+          } catch {
+            fail();
           }
         }, ONLINE_CAMERA_SCAN_INTERVAL_MS);
       } catch {
@@ -65,7 +73,14 @@ export function CheckInCamera({ onCode }: { onCode: (code: string) => void }) {
 
   return (
     <>
-      <video ref={video} className="check-in-video" playsInline muted hidden={state !== 'READY'} />
+      <video
+        ref={video}
+        className="check-in-video"
+        playsInline
+        muted
+        hidden={state !== 'READY'}
+        aria-label="Камера для сканирования QR-кода"
+      />
       {state === 'STARTING' && <p role="status">Открываем камеру…</p>}
       {state === 'FAILED' && <Alert>Камера недоступна. Введите код билета вручную.</Alert>}
     </>

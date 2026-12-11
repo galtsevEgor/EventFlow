@@ -24,11 +24,13 @@ export function RefundPanel({
 }) {
   const active = ['FENCING', 'PENDING', 'REQUIRES_REVIEW'].includes(refund.state);
   return (
-    <section className="payment-panel" aria-label="Возврат оплаты">
+    <section className="payment-panel refund-panel" aria-label="Возврат оплаты">
       <h2>Возврат оплаты</h2>
-      <p role="status">{labels[refund.state]}</p>
+      <p className="order-state refund-status" data-state={refund.state} role="status">
+        {labels[refund.state]}
+      </p>
       <p>Сумма {formatPrice(totalMinor)} · полный возврат</p>
-      <p>Причина {refund.reason}</p>
+      <p>Причина: {refund.reason}</p>
       {active && (
         <p>Билеты недоступны на время проверки возврата. Повторно оплачивать заказ не нужно.</p>
       )}
@@ -53,10 +55,10 @@ export function RefundPanel({
       )}
       {active && (
         <Button variant="secondary" disabled={busy} onClick={refresh}>
-          Обновить статус возврата
+          {busy ? 'Проверяем…' : 'Обновить статус возврата'}
         </Button>
       )}
-      <p>
+      <p className="refund-operation-id">
         <small className="muted">Номер операции {refund.id}</small>
       </p>
     </section>

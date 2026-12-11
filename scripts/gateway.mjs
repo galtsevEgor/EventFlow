@@ -34,6 +34,16 @@ function needsExtendedApiTimeout(method, path) {
   return extendedApiRoutes.some((route) => route.methods.includes(method) && route.path.test(path));
 }
 
+function setForwardedHeaders(request) {
+  delete request.headers.forwarded;
+  delete request.headers['x-forwarded-host'];
+  delete request.headers['x-forwarded-port'];
+  const { remoteAddress, encrypted } = request.socket;
+  if (remoteAddress) request.headers['x-forwarded-for'] = remoteAddress;
+  else delete request.headers['x-forwarded-for'];
+  request.headers['x-forwarded-proto'] = encrypted ? 'https' : 'http';
+}
+
 export function createGateway({
   bff = localServiceOrigin('bff'),
   organizer = localServiceOrigin('organizer'),
@@ -41,6 +51,7 @@ export function createGateway({
   observe,
   limits,
   proxyTimeouts = {},
+  publicOrigin = process.env.PUBLIC_ORIGIN,
 } = {}) {
   const admit = createAdmission(limits);
   // The outer socket must stay open past the BFF's own deadline and response handling.
@@ -75,10 +86,13 @@ export function createGateway({
             );
           } else response.destroy();
         },
-        proxyRes: (response) => {
+        proxyRes: (response, request) => {
           response.headers['referrer-policy'] = 'no-referrer';
           response.headers['x-content-type-options'] = 'nosniff';
           response.headers['x-frame-options'] = 'DENY';
+          response.headers['permissions-policy'] = permissionsPolicy;
+          if (isHttps(request)) response.headers['strict-transport-security'] = hsts;
+          else delete response.headers['strict-transport-security'];
         },
       },
     });
@@ -94,7 +108,12 @@ export function createGateway({
       return needsExtendedApiTimeout(method, path) ? extendedApi : api;
     return path === '/organizer' || path.startsWith('/organizer/') ? workspace : publicSite;
   }
+  const permissionsPolicy = 'camera=(self), microphone=(), geolocation=()';
+  const hsts = 'max-age=31536000';
+  const isHttps = (request) => request.socket.encrypted || publicOrigin?.startsWith('https:');
   const server = createServer((request, response) => {
+    response.setHeader('permissions-policy', permissionsPolicy);
+    if (isHttps(request)) response.setHeader('strict-transport-security', hsts);
     const path = new URL(request.url, 'http://gateway').pathname;
     if (
       ['GET', 'HEAD'].includes(request.method) &&
@@ -128,6 +147,7 @@ export function createGateway({
             ? null
             : 'ssr';
     if (!admit(request, response, group)) return;
+    setForwardedHeaders(request);
     void route(path, request.method)(request, response);
   });
   server.on('upgrade', (request, socket, head) => {
@@ -143,6 +163,7 @@ export function createGateway({
       socket.end('HTTP/1.1 404 Not Found\r\nConnection: close\r\nContent-Length: 0\r\n\r\n');
       return;
     }
+    setForwardedHeaders(request);
     route(url.pathname, request.method).upgrade(request, socket, head);
   });
   return server;

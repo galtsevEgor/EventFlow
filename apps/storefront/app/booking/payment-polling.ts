@@ -10,8 +10,10 @@ export function paymentPolling(
   live: boolean,
   failed = false,
 ) {
+  if (orderState === 'CANCELLED' || orderState === 'EXPIRED' || orderState === 'REFUNDED')
+    return false;
+  if (!payment && orderState !== 'HELD') return false;
   if (failed) return UNRESOLVED_PAYMENT_POLL_INTERVAL_MS;
-  if (payment === null && orderState !== 'HELD') return false;
   if (!payment) return UNRESOLVED_PAYMENT_POLL_INTERVAL_MS;
   if (
     ['CONFIRMED', 'REFUNDED', 'REQUIRES_REVIEW'].includes(payment.bookingState) ||

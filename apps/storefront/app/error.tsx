@@ -1,5 +1,7 @@
 'use client';
 
+import Link from 'next/link';
+
 export default function ErrorPage({ reset }: { reset: () => void }) {
   return (
     <main className="storefront-page">
@@ -10,9 +12,9 @@ export default function ErrorPage({ reset }: { reset: () => void }) {
           <button className="site-action" type="button" onClick={reset}>
             Повторить
           </button>
-          <a className="back-link" href="/">
+          <Link className="back-link" href="/">
             Вернуться в каталог
-          </a>
+          </Link>
         </div>
       </section>
     </main>

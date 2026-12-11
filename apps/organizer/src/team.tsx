@@ -51,6 +51,13 @@ function Member({
   events: Schemas['Draft'][];
 }) {
   const params = { path: { id, user: member.userSubject } };
+  const invalidateMemberQueries = () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: ['members', id] }),
+      queryClient.invalidateQueries({ queryKey: ['audit', id] }),
+      queryClient.invalidateQueries({ queryKey: ['organization', id] }),
+      queryClient.invalidateQueries({ queryKey: ['organizations'] }),
+    ]);
   const change = useMutation({
     mutationFn: async (role: Schemas['Role']) =>
       unwrap(
@@ -59,12 +66,12 @@ function Member({
           body: { role },
         }),
       ),
-    onSuccess: () => queryClient.invalidateQueries(),
+    onSuccess: invalidateMemberQueries,
   });
   const remove = useMutation({
     mutationFn: async () =>
       unwrap(await api.client.DELETE('/api/v1/organizations/{id}/members/{user}', { params })),
-    onSuccess: () => queryClient.invalidateQueries(),
+    onSuccess: invalidateMemberQueries,
   });
   const assign = useMutation({
     mutationFn: async ({ eventId, assigned }: { eventId: string; assigned: boolean }) =>
@@ -145,9 +152,18 @@ const auditLabels: Record<string, string> = {
   'invitation.revoked': 'Приглашение отозвано',
   'draft.created': 'Черновик создан',
   'draft.updated': 'Черновик обновлён',
+  'draft.configured': 'Настройки продажи сохранены',
+  'draft.description.updated': 'Описание обновлено в совместном редакторе',
+  'cover.approved': 'Афиша загружена',
+  'publication.requested': 'Публикация запрошена',
+  'publication.retried': 'Повторена публикация',
+  'event.published': 'Мероприятие опубликовано',
+  'sale.pause_requested': 'Запрошена пауза продаж',
+  'sale.resume_requested': 'Запрошено возобновление продаж',
   'staff.assigned': 'Событие назначено сотруднику',
   'staff.unassigned': 'Назначение отменено',
 };
+
 function Audit({ id }: { id: string }) {
   const audit = useQuery({
     queryKey: ['audit', id],

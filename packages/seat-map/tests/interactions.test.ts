@@ -1,13 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createGridMap, screenToWorld } from '../src/geometry.js';
+import { createGridMap, screenToWorld, zoomViewport } from '../src/geometry.js';
 import { bindInteractions } from '../src/interactions.js';
 import type { SceneState } from '../src/draw.js';
 
 class Host extends EventTarget {
   captures = new Set<number>();
-  getBoundingClientRect() {
-    return { left: 0, top: 0 };
-  }
+  clientHeight = 60;
+  left = 0;
+  getBoundingClientRect = vi.fn(() => ({ left: this.left, top: 0 }));
   setPointerCapture(id: number) {
     this.captures.add(id);
   }
@@ -42,7 +42,8 @@ function setup(edit = false) {
     map = createGridMap(2, 3),
     onSelect = vi.fn(),
     onMove = vi.fn(),
-    onBoxSelect = vi.fn();
+    onBoxSelect = vi.fn(),
+    hover = vi.fn();
   const state: SceneState = {
     props: {
       map,
@@ -63,14 +64,15 @@ function setup(edit = false) {
     },
     view: { x: 0, y: 0, scale: 1 },
   };
-  cleanup.push(
-    bindInteractions(host as unknown as HTMLElement, {
-      get: () => state,
-      draw: vi.fn(),
-      hover: vi.fn(),
-    }),
-  );
-  return { host, state, onSelect, onMove, onBoxSelect, first: map.seats[0]! };
+  const input = bindInteractions(host as unknown as HTMLElement, {
+    get: () => state,
+    draw: vi.fn(),
+    hover,
+    setView: (view) => (state.view = view),
+    zoom: (factor, anchor) => (state.view = zoomViewport(state.view, factor, anchor)),
+  });
+  cleanup.push(input.destroy);
+  return { host, state, onSelect, onMove, onBoxSelect, hover, first: map.seats[0]! };
 }
 
 describe('pointer interactions', () => {
@@ -155,5 +157,37 @@ describe('pointer interactions', () => {
     host.pointer('pointerdown', first.x, first.y);
     host.pointer('pointerup', first.x, first.y);
     expect(onSelect).toHaveBeenCalledWith(first.seatId, false);
+  });
+  it('caches pointer bounds and reports only changes in the previewed seat', () => {
+    const { host, state, hover, first } = setup();
+    host.left = 100;
+    host.pointer('pointerenter', first.x + 100, first.y);
+    host.pointer('pointermove', first.x + 100, first.y);
+    host.pointer('pointermove', first.x + 101, first.y);
+    expect(state.hoveredId).toBe(first.seatId);
+    expect(hover).toHaveBeenCalledExactlyOnceWith(first.seatId);
+    expect(host.getBoundingClientRect).toHaveBeenCalledTimes(2);
+    state.props = { ...state.props, disabledIds: [first.seatId] };
+    host.pointer('pointermove', first.x + 101, first.y);
+    expect(state.hoveredId).toBeUndefined();
+    expect(hover).toHaveBeenCalledTimes(1);
+    host.pointer('pointerleave', 0, 0);
+    host.pointer('pointerleave', 0, 0);
+    expect(hover.mock.calls).toEqual([[first.seatId], [undefined]]);
+  });
+  it.each([
+    [0, -60],
+    [1, -60 / 32],
+    [2, -1],
+  ])('normalizes wheel delta mode %s to the same pixel zoom', (deltaMode, deltaY) => {
+    const { host, state } = setup();
+    host.pointer('wheel', 80, 60, { deltaMode, deltaY });
+    expect(state.view).toEqual(
+      zoomViewport({ x: 0, y: 0, scale: 1 }, Math.exp(60 * 0.008), {
+        x: 80,
+        y: 60,
+      }),
+    );
+    expect(host.getBoundingClientRect).toHaveBeenCalledTimes(1);
   });
 });

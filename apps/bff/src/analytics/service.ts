@@ -18,7 +18,10 @@ export class AnalyticsBridge {
   private pending = 0;
   private readonly jobs = new Set<Promise<unknown>>();
   constructor(readonly config: AuthConfig) {
-    this.session = new AnalyticsSession(config.ANALYTICS_SESSION_KEY ?? config.OIDC_CLIENT_SECRET);
+    this.session = new AnalyticsSession(
+      config.ANALYTICS_SESSION_KEY ?? config.OIDC_CLIENT_SECRET,
+      config.secure,
+    );
     this.credentials = new ClientCredentials(
       config.OIDC_ISSUER,
       'eventflow-analytics',

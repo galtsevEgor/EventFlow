@@ -5,7 +5,10 @@ import { z } from 'zod';
 const ANALYTICS_SESSION_TTL_MS = 24 * 60 * 60 * 1_000;
 const sessionSchema = z.strictObject({ id: z.uuid(), expires: z.number().int().positive() });
 export class AnalyticsSession {
-  constructor(private readonly key: string) {}
+  constructor(
+    private readonly key: string,
+    private readonly secure = false,
+  ) {}
   sign(value: unknown) {
     const body = Buffer.from(JSON.stringify(value)).toString('base64url');
     return body + '.' + createHmac('sha256', this.key).update(body).digest('base64url');
@@ -39,7 +42,7 @@ export class AnalyticsSession {
     response.cookie('eventflow_analytics', this.sign(value), {
       httpOnly: true,
       sameSite: 'lax',
-      secure: request.secure,
+      secure: this.secure,
       path: '/',
       maxAge: ANALYTICS_SESSION_TTL_MS,
     });

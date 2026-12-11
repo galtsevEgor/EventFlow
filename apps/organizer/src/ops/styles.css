@@ -4,13 +4,36 @@
   min-width: 0;
 }
 
+.ops-console > * {
+  min-width: 0;
+}
+
 .ops-console > .ops-heading {
-  margin: 20px 0 0;
+  margin: 8px 0 0;
   padding: clamp(18px, 3vw, 28px);
   border-radius: 20px;
   border: 1px solid var(--ef-border);
   background: #ffffff;
   box-shadow: var(--ef-shadow);
+}
+
+.ops-reauth-banner {
+  margin: 12px 0;
+}
+
+.ops-reauth-banner p {
+  margin: 0 0 12px;
+}
+
+.ops-reauth-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.ops-reauth-actions a.ef-button {
+  text-decoration: none;
 }
 
 .ops-heading {
@@ -33,6 +56,7 @@
 }
 
 .ops-source {
+  position: relative;
   display: grid;
   gap: 8px;
   padding: 16px;
@@ -47,9 +71,21 @@
 }
 
 .ops-source--selected {
-  background: var(--ef-ink);
   border-color: var(--ef-ink);
   color: var(--ef-paper);
+}
+
+.ops-source-pill {
+  position: absolute;
+  inset: 0;
+  border-radius: 14px;
+  background: var(--ef-ink);
+}
+
+.ops-source-label,
+.ops-source-meta {
+  position: relative;
+  z-index: 1;
 }
 
 .ops-source:not(.ops-source--selected):hover {
@@ -85,6 +121,7 @@
 }
 
 .ops-table-scroll {
+  max-width: 100%;
   overflow-x: auto;
   border-radius: 16px;
   border: 1px solid var(--ef-border);
@@ -129,9 +166,10 @@
 
 .ops-pagination {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: end;
-  gap: 16px;
+  justify-content: space-between;
+  gap: 12px 16px;
   margin-top: 18px;
 }
 
@@ -191,11 +229,16 @@
   accent-color: var(--ef-brand);
 }
 
-@media (max-width: 680px) {
-  .ops-sources,
-  .ops-facts {
+@media (max-width: 820px) {
+  .ops-sources {
     grid-template-columns: 1fr;
   }
+  .ops-facts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 680px) {
   .ops-heading {
     flex-direction: column;
     align-items: start;
@@ -205,5 +248,14 @@
   }
   .ops-case {
     min-width: 0;
+  }
+}
+
+@media (max-width: 520px) {
+  .ops-facts {
+    grid-template-columns: 1fr;
+  }
+  .ops-pagination {
+    justify-content: center;
   }
 }

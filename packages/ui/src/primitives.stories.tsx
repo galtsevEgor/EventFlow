@@ -9,7 +9,7 @@ export const Primary: Story = { args: { children: 'Создать организ
 export const Pending: Story = { args: { children: 'Сохранение…', disabled: true } };
 export const States: Story = {
   render: () => (
-    <div style={{ maxWidth: 520, fontFamily: 'Arial', display: 'grid', gap: 16 }}>
+    <div style={{ maxWidth: 520, fontFamily: 'var(--ef-font)', display: 'grid', gap: 16 }}>
       <Field label="Название" defaultValue="Вечерняя сцена" />
       <Field label="Email" error="Укажите корректный email" defaultValue="invalid" />
       <Select label="Роль">

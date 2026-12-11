@@ -3,7 +3,9 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { Badge, Button, Field, Select } from '@eventflow/ui';
+import { SPRING_TACTILE } from '@eventflow/ui/motion';
 import { api, queryClient, roles, unwrap, type Schemas } from './api';
 import { ErrorMessage } from './feedback';
 
@@ -11,7 +13,9 @@ const input = z.object({
   email: z.email('Укажите корректный email').max(254),
   role: z.enum(['MANAGER', 'STAFF']),
 });
+
 export function Invitations({ id }: { id: string }) {
+  const reduced = useReducedMotion();
   const [link, setLink] = useState('');
   const form = useForm({
     resolver: zodResolver(input),
@@ -35,7 +39,7 @@ export function Invitations({ id }: { id: string }) {
         }),
       ),
     onSuccess: async (invitation) => {
-      setLink(`${location.origin}/organizer/?invite=${invitation.token}`);
+      setLink(`${location.origin}/organizer/#invite=${encodeURIComponent(invitation.token)}`);
       form.reset();
       await queryClient.invalidateQueries({ queryKey: ['invitations', id] });
       await queryClient.invalidateQueries({ queryKey: ['audit', id] });
@@ -64,17 +68,27 @@ export function Invitations({ id }: { id: string }) {
         </Button>
       </form>
       <ErrorMessage error={create.error} />
-      {link && (
-        <div className="share-link" role="status">
-          <Field
-            label="Ссылка приглашения"
-            value={link}
-            readOnly
-            onFocus={(event) => event.target.select()}
-          />
-          <p>Скопируйте ссылку сейчас: после закрытия страницы она не будет показана снова.</p>
-        </div>
-      )}
+      <AnimatePresence>
+        {link && (
+          <motion.div
+            key={link}
+            className="share-link"
+            role="status"
+            initial={reduced ? false : { opacity: 0, y: 8, scale: 0.98 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={reduced ? { opacity: 0 } : { opacity: 0, y: -4 }}
+            transition={reduced ? { duration: 0 } : SPRING_TACTILE}
+          >
+            <Field
+              label="Ссылка приглашения"
+              value={link}
+              readOnly
+              onFocus={(event) => event.target.select()}
+            />
+            <p>Скопируйте ссылку сейчас: после закрытия страницы она не будет показана снова.</p>
+          </motion.div>
+        )}
+      </AnimatePresence>
       <ErrorMessage error={invitations.error} />
       <ul className="invitations">
         {invitations.data?.invitations.map((invitation) => (

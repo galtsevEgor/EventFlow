@@ -18,14 +18,14 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: ReactNode }) {
   const demo = isDemoMode();
   return (
-    <html lang="ru">
+    <html lang="ru" data-scroll-behavior="smooth">
       <body>
         <SmoothScrollProvider>
           <AnalyticsCollector />
           <a href="#page-content" className="skip-link">
             К содержанию
           </a>
-          <SiteHeader demo={demo} />
+          <SiteHeader />
           <div id="page-content" tabIndex={-1}>
             {children}
           </div>
@@ -34,12 +34,16 @@ export default function RootLayout({ children }: { children: ReactNode }) {
               <span className="ef-brand-mark" aria-hidden="true" />
               <div>
                 <strong>EventFlow</strong>
-                <span>Афиша, схема зала и электронные билеты</span>
+                <span>
+                  {demo
+                    ? 'Афиша, схема зала и билеты · Демо-данные 2027'
+                    : 'Афиша, схема зала и электронные билеты'}
+                </span>
               </div>
             </div>
             <nav className="site-footer-links" aria-label="Разделы сайта">
               <Link href="/">Афиша</Link>
-              <a href="/orders">Мои заказы</a>
+              <Link href="/orders">Мои заказы</Link>
               <a href="/organizer/">Кабинет организатора</a>
             </nav>
           </footer>

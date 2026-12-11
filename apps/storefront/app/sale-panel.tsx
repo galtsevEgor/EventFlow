@@ -1,14 +1,18 @@
 'use client';
 import { useCallback, useState } from 'react';
-import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from '@tanstack/react-query';
+import { QueryClientProvider, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createApiClient, liveQueryPollInterval, unwrap } from '@eventflow/api-client';
-import { Alert, Button } from '@eventflow/ui';
+import { Alert, Button, Loading } from '@eventflow/ui';
+import './account-page.css';
+import { formatSeatCount, getStorefrontQueryClient } from './booking/client';
 import { SeatPicker } from './booking/seat-picker';
 import { EventWaitlist } from './booking/waitlist';
 import { useLiveUpdates } from './booking/use-live-updates';
 import { formatEventDateTime, formatPrice } from './format';
 
-const MIN_SALE_BOUNDARY_POLL_INTERVAL_MS = 100;
+export { formatSeatCount };
+
+const MIN_SALE_BOUNDARY_POLL_INTERVAL_MS = 1_000;
 const SALE_BOUNDARY_CLOCK_MARGIN_MS = 50;
 
 const labels = {
@@ -17,6 +21,7 @@ const labels = {
   PAUSED: 'Продажи приостановлены',
   CLOSED: 'Продажи завершены',
 };
+
 function SaleDetails({ id, timeZone }: { id: string; timeZone: string }) {
   const [api] = useState(createApiClient);
   const cache = useQueryClient();
@@ -65,7 +70,20 @@ function SaleDetails({ id, timeZone }: { id: string; timeZone: string }) {
         : normal;
     },
   });
-  if (sale.isPending) return <p role="status">Уточняем состояние продаж…</p>;
+
+  if (sale.isPending) {
+    return (
+      <div
+        className="sale-loading"
+        aria-busy="true"
+        style={{ minHeight: 'clamp(320px, 44vw, 480px)' }}
+      >
+        <Loading />
+        <span className="sr-only">Уточняем состояние продаж…</span>
+      </div>
+    );
+  }
+
   if (sale.isError)
     return (
       <Alert>
@@ -75,6 +93,7 @@ function SaleDetails({ id, timeZone }: { id: string; timeZone: string }) {
         </Button>
       </Alert>
     );
+
   const data = sale.data.data;
   const categories = new Map<string, { name: string; price: number; count: number }>();
   for (const seat of data.seats) {
@@ -83,9 +102,10 @@ function SaleDetails({ id, timeZone }: { id: string; timeZone: string }) {
       price: seat.priceMinor,
       count: 0,
     };
-    category.count++;
+    if (seat.state === 'AVAILABLE') category.count++;
     categories.set(seat.categoryId, category);
   }
+
   return (
     <div className="sale-layout">
       <div className="sale-summary">
@@ -100,7 +120,7 @@ function SaleDetails({ id, timeZone }: { id: string; timeZone: string }) {
             <li key={key}>
               <span>
                 {category.name}
-                <small>{category.count} мест</small>
+                <small>{formatSeatCount(category.count)}</small>
               </span>
               <strong>{formatPrice(category.price)}</strong>
             </li>
@@ -117,12 +137,10 @@ function SaleDetails({ id, timeZone }: { id: string; timeZone: string }) {
     </div>
   );
 }
+
 export function SalePanel(props: { id: string; timeZone: string }) {
-  const [client] = useState(
-    () => new QueryClient({ defaultOptions: { queries: { retry: false } } }),
-  );
   return (
-    <QueryClientProvider client={client}>
+    <QueryClientProvider client={getStorefrontQueryClient()}>
       <SaleDetails {...props} />
     </QueryClientProvider>
   );

@@ -69,10 +69,7 @@ test('buyer order routes classify only their original methods, paths and respons
     if (path !== orders)
       assert.equal(orderRoute(method === 'GET' ? 'POST' : 'GET', path), undefined);
   }
-  for (const path of [
-    `${orders}/${id.toUpperCase()}`,
-    `${order}/updates`,
-    `${order}/tickets/%2e%2e`,
-  ])
+  assert.deepEqual(orderRoute('GET', `${orders}/${id.toUpperCase()}`), { service: 'BOOKING' });
+  for (const path of [`${order}/updates`, `${order}/tickets/%2e%2e`])
     assert.equal(orderRoute('GET', path), undefined);
 });

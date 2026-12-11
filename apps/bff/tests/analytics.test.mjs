@@ -5,6 +5,26 @@ import { AnalyticsSession } from '../dist/analytics/session.js';
 import { AnalyticsBridge } from '../dist/analytics/service.js';
 import { AnalyticsProxy } from '../dist/analytics/controller.js';
 import { createServer } from 'node:http';
+
+test('analytics cookie security follows the public origin behind a proxy', () => {
+  for (const secure of [false, true]) {
+    const bridge = new AnalyticsBridge({
+      OIDC_ISSUER: 'http://127.0.0.1:1',
+      OIDC_CLIENT_SECRET: 'a'.repeat(64),
+      ANALYTICS_ENABLED: 'true',
+      secure,
+    });
+    const response = {
+      cookie(name, _value, options) {
+        assert.equal(name, 'eventflow_analytics');
+        assert.equal(options.secure, secure);
+        assert.equal(options.httpOnly, true);
+      },
+    };
+    bridge.context({ headers: {}, secure: !secure }, response);
+  }
+});
+
 test('analytics cookies reject tampering and expiry without accepting caller session IDs', () => {
   const signer = new AnalyticsSession('a'.repeat(64)),
     value = { id: randomUUID(), expires: Date.now() + 60000 };
@@ -53,7 +73,8 @@ test('analytics reports allow an 18-second upstream deadline and pin the bearer 
   const trusted = await listen(received),
     attacker = await listen(leaked);
   try {
-    const path = '/api/v1/organizations/' + randomUUID() + '/analytics';
+    const id = randomUUID();
+    const path = '/api/v1/organizations/' + id + '/analytics';
     const auth = {
       config: { ANALYTICS_URL: 'http://127.0.0.1:' + trusted.address().port },
       requireSession: async () => ({
@@ -76,6 +97,7 @@ test('analytics reports allow an 18-second upstream deadline and pin the bearer 
       {
         method: 'GET',
         path,
+        params: { id },
         originalUrl:
           'http://127.0.0.1:' + attacker.address().port + path + '?from=2026-11-09&to=2026-11-09',
       },
@@ -90,6 +112,11 @@ test('analytics reports allow an 18-second upstream deadline and pin the bearer 
         authorization: 'Bearer synthetic-server-token',
       },
     ]);
+    await assert.rejects(
+      () => controller.report({ method: 'GET', params: { id: 'invalid' } }, response),
+      (error) => error.getStatus() === 422,
+    );
+    assert.equal(received.length, 1);
   } finally {
     for (const server of [trusted, attacker]) {
       server.closeAllConnections();

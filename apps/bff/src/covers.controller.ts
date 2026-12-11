@@ -19,11 +19,13 @@ import {
   COVER_MULTIPART_LIMITS,
   COVER_UPLOAD_FIELD,
 } from '@eventflow/event-contracts';
-import { ApiError } from '@eventflow/service-runtime';
+import { ApiError, parseInput } from '@eventflow/service-runtime';
+import { z } from 'zod';
 import { AuthService } from './auth/auth.service';
 import type { Session } from './auth/session-store';
 
 const COVER_UPLOAD_RATE_LIMIT = 8;
+const COVER_READ_RATE_LIMIT = 240;
 const COVER_PROXY_TIMEOUT_MS = 20_000;
 
 interface CoverRequest extends Request {
@@ -56,6 +58,7 @@ export class CoverProxyController {
     @Res() response: Response,
     @UploadedFile() file: ImageUpload | undefined,
   ) {
+    const path = this.organizerPath(request);
     if (!file) throw new ApiError(422, 'FILE_REQUIRED', 'Выберите файл афиши.');
     const body = new FormData();
     body.set(
@@ -63,22 +66,43 @@ export class CoverProxyController {
       new Blob([new Uint8Array(file.buffer)], { type: file.mimetype }),
       'cover',
     );
-    return this.forward(request, response, request.session.accessToken, body);
+    return this.forward(path, request.method, response, request.session.accessToken, body);
   }
   @Get('organizations/:id/events/:eventId/cover')
   @UseGuards(CoverSessionGuard)
   preview(@Req() request: CoverRequest, @Res() response: Response) {
-    return this.forward(request, response, request.session.accessToken);
+    return this.forward(
+      this.organizerPath(request),
+      request.method,
+      response,
+      request.session.accessToken,
+    );
   }
-  @Get('covers/:id') publicCover(@Req() request: Request, @Res() response: Response) {
-    return this.forward(request, response);
+  @Get('covers/:id') async publicCover(@Req() request: Request, @Res() response: Response) {
+    await this.auth.store?.rateLimit(
+      `public-covers:${request.ip ?? 'unknown'}`,
+      COVER_READ_RATE_LIMIT,
+    );
+    const id = parseInput(z.uuid(), request.params.id);
+    return this.forward(`/api/v1/covers/${id}`, request.method, response);
   }
 
-  private async forward(request: Request, response: Response, token?: string, body?: FormData) {
-    let upstream: globalThis.Response;
+  private organizerPath(request: Request) {
+    const id = parseInput(z.uuid(), request.params.id);
+    const eventId = parseInput(z.uuid(), request.params.eventId);
+    return `/api/v1/organizations/${id}/events/${eventId}/cover`;
+  }
+
+  private async forward(
+    path: string,
+    method: string,
+    response: Response,
+    token?: string,
+    body?: FormData,
+  ) {
     try {
-      upstream = await fetch(new URL(request.path, this.auth.config.CATALOG_URL), {
-        method: request.method,
+      const upstream = await fetch(new URL(path, this.auth.config.CATALOG_URL), {
+        method,
         headers: {
           ...(token ? { authorization: `Bearer ${token}` } : {}),
           'x-request-id': response.locals.requestId,
@@ -88,21 +112,26 @@ export class CoverProxyController {
         signal: AbortSignal.timeout(COVER_PROXY_TIMEOUT_MS),
         redirect: 'error',
       });
+      if (upstream.status >= 500) {
+        await upstream.body?.cancel();
+        throw new Error('Cover upstream unavailable');
+      }
+      if (upstream.headers.get('content-type')?.startsWith(APPROVED_COVER_MIME_TYPE)) {
+        const image = Buffer.from(await upstream.arrayBuffer());
+        response.setHeader('content-type', APPROVED_COVER_MIME_TYPE);
+        response.setHeader(
+          'cache-control',
+          upstream.headers.get('cache-control') ?? 'private, no-store',
+        );
+        const etag = upstream.headers.get('etag');
+        if (etag) response.setHeader('etag', etag);
+        response.status(upstream.status).send(image);
+      } else {
+        const result: unknown = await upstream.json();
+        response.status(upstream.status).json(result);
+      }
     } catch {
       throw new ApiError(503, 'COVER_UNAVAILABLE', 'Работа с афишами временно недоступна.');
     }
-    if (upstream.status >= 500)
-      throw new ApiError(503, 'COVER_UNAVAILABLE', 'Работа с афишами временно недоступна.');
-    response.status(upstream.status);
-    if (upstream.headers.get('content-type')?.startsWith(APPROVED_COVER_MIME_TYPE)) {
-      response.setHeader('content-type', APPROVED_COVER_MIME_TYPE);
-      response.setHeader(
-        'cache-control',
-        upstream.headers.get('cache-control') ?? 'private, no-store',
-      );
-      const etag = upstream.headers.get('etag');
-      if (etag) response.setHeader('etag', etag);
-      response.send(Buffer.from(await upstream.arrayBuffer()));
-    } else response.json(await upstream.json());
   }
 }

@@ -1,20 +1,26 @@
-import { lazy, Suspense, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { motion } from 'motion/react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { Activity, BarChart3, Calendar, Pencil, Plus, Receipt, Users } from 'lucide-react';
 import { Badge, Button, Dialog, EmptyState, Field, Loading } from '@eventflow/ui';
+import { SPRING_TACTILE } from '@eventflow/ui/motion';
 import { api, queryClient, roles, unwrap } from './api';
 import { ErrorMessage } from './feedback';
-import { Events } from './events';
-import { Team } from './team';
+
+const Events = lazy(() => import('./events').then(({ Events }) => ({ default: Events })));
+const Team = lazy(() => import('./team').then(({ Team }) => ({ default: Team })));
 const ProductAnalytics = lazy(() =>
   import('./product-analytics').then(({ ProductAnalytics }) => ({ default: ProductAnalytics })),
 );
-import { SalesStatistics } from './sales-statistics';
-import { OrderRefunds } from './order-refunds';
+const SalesStatistics = lazy(() =>
+  import('./sales-statistics').then(({ SalesStatistics }) => ({ default: SalesStatistics })),
+);
+const OrderRefunds = lazy(() =>
+  import('./order-refunds').then(({ OrderRefunds }) => ({ default: OrderRefunds })),
+);
 
 const input = z.object({
   name: z.string().trim().min(2, 'Минимум 2 символа').max(100, 'Максимум 100 символов'),
@@ -27,6 +33,7 @@ export function Organizations({
   selected: string | null;
   onSelect: (id: string) => void;
 }) {
+  const reduced = useReducedMotion();
   const [open, setOpen] = useState(false);
   const list = useQuery({
     queryKey: ['organizations'],
@@ -43,7 +50,20 @@ export function Organizations({
       await queryClient.invalidateQueries({ queryKey: ['organizations'] });
     },
   });
-  const activeId = selected ?? list.data?.organizations[0]?.id;
+
+  const orgs = list.data?.organizations;
+  const validSelected = selected && orgs?.some((org) => org.id === selected) ? selected : null;
+  const activeId = orgs ? (validSelected ?? orgs[0]?.id ?? null) : selected;
+
+  useEffect(() => {
+    if (!orgs || !selected || validSelected) return;
+    if (orgs[0]) {
+      onSelect(orgs[0].id);
+    } else {
+      history.replaceState(null, '', '/organizer/');
+    }
+  }, [orgs, selected, validSelected, onSelect]);
+
   return (
     <section className="workspace">
       <div className="section-heading workspace-heading">
@@ -60,22 +80,36 @@ export function Organizations({
       </div>
       <ErrorMessage error={list.error} />
       {list.isPending && <Loading />}
-      {list.data && (
+      {orgs && orgs.length > 0 && (
         <div className="organization-tabs" aria-label="Организации">
-          {list.data.organizations.map((org) => (
-            <button
-              className={org.id === activeId ? 'organization-tab active' : 'organization-tab'}
-              aria-pressed={org.id === activeId}
-              key={org.id}
-              onClick={() => onSelect(org.id)}
-            >
-              <span>{org.name}</span>
-              <Badge>{roles[org.role]}</Badge>
-            </button>
-          ))}
+          {orgs.map((org) => {
+            const active = org.id === activeId;
+            return (
+              <button
+                type="button"
+                className={active ? 'organization-tab active' : 'organization-tab'}
+                aria-pressed={active}
+                key={org.id}
+                onClick={() => onSelect(org.id)}
+              >
+                {active && (
+                  <motion.span
+                    layoutId="org-selector-pill"
+                    className="organization-tab-pill"
+                    transition={reduced ? { duration: 0 } : SPRING_TACTILE}
+                    aria-hidden="true"
+                  />
+                )}
+                <span className="organization-tab-content">
+                  <span>{org.name}</span>
+                  <Badge>{roles[org.role]}</Badge>
+                </span>
+              </button>
+            );
+          })}
         </div>
       )}
-      {list.data?.organizations.length === 0 && !selected && (
+      {orgs?.length === 0 && (
         <EmptyState title="Начните со своей команды">
           Создайте организацию, пригласите участников и сохраните первое мероприятие.
         </EmptyState>
@@ -107,6 +141,7 @@ export function Organizations({
 type StudioTab = 'events' | 'team' | 'statistics' | 'orders' | 'analytics';
 
 function Organization({ id }: { id: string }) {
+  const reduced = useReducedMotion();
   const org = useQuery({
     queryKey: ['organization', id],
     queryFn: async () =>
@@ -122,7 +157,11 @@ function Organization({ id }: { id: string }) {
       ),
     onSuccess: async () => {
       setEditing(false);
-      await queryClient.invalidateQueries();
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['organization', id] }),
+        queryClient.invalidateQueries({ queryKey: ['organizations'] }),
+        queryClient.invalidateQueries({ queryKey: ['audit', id] }),
+      ]);
     },
   });
   if (org.isPending) return <Loading />;
@@ -145,6 +184,9 @@ function Organization({ id }: { id: string }) {
       },
       { id: 'team', label: 'Команда', icon: Users, visible: org.data.role === 'OWNER' },
     ];
+  const visibleItems = navItems.filter((item) => item.visible);
+  const effectiveTab: StudioTab = visibleItems.some((item) => item.id === tab) ? tab : 'events';
+
   return (
     <section className="panel organization-panel">
       <div className="section-heading organization-heading">
@@ -168,49 +210,57 @@ function Organization({ id }: { id: string }) {
       </div>
       <div className="organization-layout">
         <nav className="section-tabs" aria-label="Разделы организации">
-          {navItems
-            .filter((item) => item.visible)
-            .map((item) => {
-              const Icon = item.icon;
-              const active = tab === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  className="studio-tab"
-                  aria-pressed={active}
-                  onClick={() => setTab(item.id)}
-                >
-                  {active && (
-                    <motion.span
-                      layoutId={`studio-tab-pill-${id}`}
-                      className="studio-tab-pill"
-                      transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                      aria-hidden="true"
-                    />
-                  )}
-                  <span className="studio-tab-content">
-                    <Icon size={16} strokeWidth={1.9} aria-hidden="true" />
-                    {item.label}
-                  </span>
-                </button>
-              );
-            })}
+          {visibleItems.map((item) => {
+            const Icon = item.icon;
+            const active = effectiveTab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                className="studio-tab"
+                aria-pressed={active}
+                onClick={() => setTab(item.id)}
+              >
+                {active && (
+                  <motion.span
+                    layoutId={`studio-tab-pill-${id}`}
+                    className="studio-tab-pill"
+                    transition={reduced ? { duration: 0 } : SPRING_TACTILE}
+                    aria-hidden="true"
+                  />
+                )}
+                <span className="studio-tab-content">
+                  <Icon size={16} strokeWidth={1.9} aria-hidden="true" />
+                  {item.label}
+                </span>
+              </button>
+            );
+          })}
         </nav>
         <div className="organization-content">
-          {tab === 'analytics' && org.data.role !== 'STAFF' ? (
-            <Suspense fallback={<Loading />}>
-              <ProductAnalytics key={id} id={id} />
-            </Suspense>
-          ) : tab === 'orders' && org.data.role !== 'STAFF' ? (
-            <OrderRefunds key={id} id={id} />
-          ) : tab === 'statistics' && org.data.role !== 'STAFF' ? (
-            <SalesStatistics key={id} id={id} />
-          ) : tab === 'team' && org.data.role === 'OWNER' ? (
-            <Team id={id} />
-          ) : (
-            <Events id={id} role={org.data.role} />
-          )}
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={effectiveTab}
+              initial={reduced ? false : { opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={reduced ? { opacity: 0 } : { opacity: 0, y: -4 }}
+              transition={reduced ? { duration: 0 } : { duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+            >
+              <Suspense fallback={<Loading />}>
+                {effectiveTab === 'analytics' && org.data.role !== 'STAFF' ? (
+                  <ProductAnalytics key={id} id={id} />
+                ) : effectiveTab === 'orders' && org.data.role !== 'STAFF' ? (
+                  <OrderRefunds key={id} id={id} />
+                ) : effectiveTab === 'statistics' && org.data.role !== 'STAFF' ? (
+                  <SalesStatistics key={id} id={id} />
+                ) : effectiveTab === 'team' && org.data.role === 'OWNER' ? (
+                  <Team id={id} />
+                ) : (
+                  <Events id={id} role={org.data.role} />
+                )}
+              </Suspense>
+            </motion.div>
+          </AnimatePresence>
         </div>
       </div>
       <Dialog

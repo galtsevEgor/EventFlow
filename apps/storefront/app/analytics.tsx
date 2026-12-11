@@ -7,6 +7,7 @@ import type { BrowserAnalyticsEvent as Event } from '@eventflow/event-contracts'
 const ANALYTICS_FLUSH_INTERVAL_MS = 4_000;
 
 const storageKey = 'eventflow.analytics.queue.v1';
+const eventSelector = '[data-analytics-event]';
 let queue: Event[] = [];
 let enabled = false,
   offset = 0,
@@ -60,11 +61,10 @@ export function AnalyticsCollector() {
     let observer: IntersectionObserver | undefined;
     let mutations: MutationObserver | undefined;
     const seen = new Set<string>();
+    const observed = new WeakSet<Element>();
     function click(event: MouseEvent) {
-      const target =
-        event.target instanceof Element
-          ? event.target.closest<HTMLElement>('[data-analytics-event]')
-          : null;
+      const link = event.target instanceof Element ? event.target.closest('a[href]') : null;
+      const target = link?.closest<HTMLElement>(eventSelector);
       const root = target?.closest<HTMLElement>('[data-search-proof]');
       const proof = root?.dataset.searchProof;
       if (target?.dataset.analyticsEvent && proof)
@@ -98,7 +98,7 @@ export function AnalyticsCollector() {
             queue = [];
           }
         }
-        const detail = pathname.match(/^\/events\/([a-f0-9-]{36})$/);
+        const detail = pathname.match(/^\/events\/([a-f0-9-]{36})$/i);
         if (detail?.[1]) {
           track({ kind: 'impression', eventId: detail[1], source: 'direct' });
           track({ kind: 'event_view', eventId: detail[1], source: 'direct' });
@@ -106,24 +106,19 @@ export function AnalyticsCollector() {
         observer = new IntersectionObserver(
           (entries) => {
             for (const entry of entries) {
-              const card = entry.target as HTMLElement,
-                id = card.dataset.analyticsEvent;
+              const card = entry.target as HTMLElement;
+              const id = card.dataset.analyticsEvent;
+              const proof = card.closest<HTMLElement>('[data-search-proof]')?.dataset.searchProof;
+              const key = (proof ?? 'catalog') + ':' + id;
               if (
                 !id ||
                 !entry.isIntersecting ||
                 entry.intersectionRatio < 0.5 ||
-                seen.has(
-                  (card.closest<HTMLElement>('[data-search-proof]')?.dataset.searchProof ??
-                    'catalog') + id,
-                ) ||
+                seen.has(key) ||
                 document.visibilityState !== 'visible'
               )
                 continue;
-              seen.add(
-                (card.closest<HTMLElement>('[data-search-proof]')?.dataset.searchProof ??
-                  'catalog') + id,
-              );
-              const proof = card.closest<HTMLElement>('[data-search-proof]')?.dataset.searchProof;
+              seen.add(key);
               track({
                 kind: 'impression',
                 eventId: id,
@@ -134,13 +129,42 @@ export function AnalyticsCollector() {
           },
           { threshold: 0.5 },
         );
-        const observe = () =>
-          document
-            .querySelectorAll('[data-analytics-event]')
-            .forEach((card) => observer!.observe(card));
-        observe();
-        mutations = new MutationObserver(observe);
-        mutations.observe(document.body, { childList: true, subtree: true });
+        function observe(card: Element) {
+          if (observed.has(card)) return;
+          observed.add(card);
+          observer?.observe(card);
+        }
+        function unobserve(card: Element) {
+          if (observed.delete(card)) observer?.unobserve(card);
+        }
+        function visit(node: Node, action: (card: Element) => void) {
+          if (!(node instanceof Element)) return;
+          if (node.matches(eventSelector)) action(node);
+          node.querySelectorAll(eventSelector).forEach(action);
+        }
+        visit(document.body, observe);
+        mutations = new MutationObserver((mutationsList) => {
+          for (const mutation of mutationsList) {
+            if (mutation.type === 'attributes' && mutation.target instanceof Element) {
+              unobserve(mutation.target);
+              if (mutation.target.isConnected && mutation.target.matches(eventSelector))
+                observe(mutation.target);
+            } else {
+              mutation.removedNodes.forEach((node) => {
+                if (!node.isConnected) visit(node, unobserve);
+              });
+              mutation.addedNodes.forEach((node) => {
+                if (node.isConnected) visit(node, observe);
+              });
+            }
+          }
+        });
+        mutations.observe(document.body, {
+          childList: true,
+          subtree: true,
+          attributes: true,
+          attributeFilter: ['data-analytics-event'],
+        });
         void flush();
       } catch {
         /* Optional analytics stays independent from catalog/booking. */

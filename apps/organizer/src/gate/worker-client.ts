@@ -17,7 +17,8 @@ export class ScannerWorker {
       timer: ReturnType<typeof setTimeout>;
     }
   >();
-  constructor() {
+
+  constructor(private readonly onCrash?: (error: Error) => void) {
     this.worker.addEventListener(
       'message',
       (event: MessageEvent<{ id: number; value?: unknown; error?: string }>) => {
@@ -29,8 +30,15 @@ export class ScannerWorker {
         else task.resolve(event.data.value);
       },
     );
-    this.worker.addEventListener('error', () => this.close());
+    const handleFailure = () => {
+      if (this.closed) return;
+      this.close();
+      this.onCrash?.(new Error('Поток сканера остановлен. Обновите страницу.'));
+    };
+    this.worker.addEventListener('error', handleFailure);
+    this.worker.addEventListener('messageerror', handleFailure);
   }
+
   private request(data: Record<string, unknown>, transfer: Transferable[] = []) {
     if (this.closed)
       return Promise.reject(new Error('Проверка остановлена. Откройте сканер заново.'));
@@ -50,6 +58,7 @@ export class ScannerWorker {
       }
     });
   }
+
   async initialize(
     bundle: OfflineBundle,
     keyId: string,
@@ -60,18 +69,28 @@ export class ScannerWorker {
       await this.request({ type: 'INIT', bundle, keyId, publicKey, context }),
     );
   }
+
   async check(credential: string, now: number) {
     await this.request({ type: 'CHECK', credential, now });
   }
+
   async frame(frame: ImageData) {
-    const pixels = new Uint8ClampedArray(frame.data).buffer;
+    const pixels =
+      frame.data.byteOffset === 0 && frame.data.byteLength === frame.data.buffer.byteLength
+        ? frame.data.buffer
+        : frame.data.buffer.slice(
+            frame.data.byteOffset,
+            frame.data.byteOffset + frame.data.byteLength,
+          );
     const value = await this.request(
       { type: 'FRAME', pixels, width: frame.width, height: frame.height },
       [pixels],
     );
     return typeof value === 'string' ? value : null;
   }
+
   close() {
+    if (this.closed) return;
     this.closed = true;
     this.worker.terminate();
     for (const task of this.pending.values()) {

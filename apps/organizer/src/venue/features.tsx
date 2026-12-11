@@ -1,17 +1,21 @@
 import { useState } from 'react';
-import { Button, Field, Select } from '@eventflow/ui';
+import { Alert, Button, Field, Select } from '@eventflow/ui';
 import type { VenueMap } from '@eventflow/event-contracts';
+
 type Feature = VenueMap['features'][number];
 
 export function MapDimensions({
   map,
+  error = '',
   onChange,
 }: {
   map: VenueMap;
-  onChange: (map: VenueMap) => void;
+  error?: string;
+  onChange: (map: VenueMap) => boolean;
 }) {
-  const [width, setWidth] = useState(map.width),
-    [height, setHeight] = useState(map.height);
+  const [width, setWidth] = useState(String(map.width));
+  const [height, setHeight] = useState(String(map.height));
+
   return (
     <fieldset className="configuration-section">
       <legend>Размеры плана</legend>
@@ -22,7 +26,7 @@ export function MapDimensions({
           min={200}
           max={10000}
           value={width}
-          onChange={(e) => setWidth(Number(e.target.value))}
+          onChange={(e) => setWidth(e.target.value)}
         />
         <Field
           label="Высота плана"
@@ -30,31 +34,49 @@ export function MapDimensions({
           min={200}
           max={10000}
           value={height}
-          onChange={(e) => setHeight(Number(e.target.value))}
+          onChange={(e) => setHeight(e.target.value)}
         />
-        <Button type="button" onClick={() => onChange({ ...map, width, height })}>
+        <Button
+          type="button"
+          variant="secondary"
+          onClick={() => {
+            const w = Number(width);
+            const h = Number(height);
+            onChange({
+              ...map,
+              width: Number.isFinite(w) ? w : 0,
+              height: Number.isFinite(h) ? h : 0,
+            });
+          }}
+        >
           Применить размеры
         </Button>
       </div>
+      {error && <Alert>{error}</Alert>}
     </fieldset>
   );
 }
+
 export function VenueFeatures({
   map,
+  error = '',
   onChange,
 }: {
   map: VenueMap;
-  onChange: (map: VenueMap) => void;
+  error?: string;
+  onChange: (map: VenueMap) => boolean;
 }) {
   const [editing, setEditing] = useState('new');
   const current = map.features.find((f) => f.id === editing);
+  const selectedId = current?.id ?? 'new';
+
   return (
     <fieldset className="configuration-section">
       <legend>Сцена, сектора и проходы</legend>
       <div className="grid-tools">
         <Select
           label="Объект плана"
-          value={current?.id ?? 'new'}
+          value={selectedId}
           onChange={(e) => setEditing(e.target.value)}
         >
           <option value="new">Новый объект</option>
@@ -67,9 +89,13 @@ export function VenueFeatures({
         {current && (
           <Button
             type="button"
+            variant="danger"
             onClick={() => {
-              onChange({ ...map, features: map.features.filter((f) => f.id !== current.id) });
-              setEditing('new');
+              const ok = onChange({
+                ...map,
+                features: map.features.filter((f) => f.id !== current.id),
+              });
+              if (ok) setEditing('new');
             }}
           >
             Удалить объект
@@ -77,19 +103,21 @@ export function VenueFeatures({
         )}
       </div>
       <FeatureFields
-        key={JSON.stringify(current) ?? 'new'}
+        key={current ? JSON.stringify(current) : 'new'}
         initial={current}
         onApply={(feature) => {
-          onChange({
+          const ok = onChange({
             ...map,
             features: [...map.features.filter((f) => f.id !== feature.id), feature],
           });
-          setEditing(feature.id);
+          if (ok) setEditing(feature.id);
         }}
       />
+      {error && <Alert>{error}</Alert>}
     </fieldset>
   );
 }
+
 function FeatureFields({
   initial,
   onApply,
@@ -135,7 +163,12 @@ function FeatureFields({
             min={field === 'width' || field === 'height' ? 20 : 0}
             max={10000}
             value={feature[field]}
-            onChange={(e) => setFeature({ ...feature, [field]: Number(e.target.value) })}
+            onChange={(e) =>
+              setFeature({
+                ...feature,
+                [field]: e.target.value === '' ? 0 : Number(e.target.value),
+              })
+            }
           />
         ))}
       </div>

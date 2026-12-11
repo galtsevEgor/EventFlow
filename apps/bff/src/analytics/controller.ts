@@ -2,11 +2,13 @@ import { All, Body, Controller, Get, HttpCode, Inject, Post, Req, Res } from '@n
 import type { Request, Response } from 'express';
 import { ApiError, parseInput } from '@eventflow/service-runtime';
 import { analyticsBatchSchema } from '@eventflow/event-contracts';
+import { z } from 'zod';
 import { AuthService } from '../auth/auth.service';
 import { upstreamUrl } from '../upstream-url';
 import { AnalyticsBridge } from './service';
 
 const ANALYTICS_EVENTS_RATE_LIMIT = 120;
+const ANALYTICS_CONTEXT_RATE_LIMIT = 60;
 const ANALYTICS_REPORT_RATE_LIMIT = 60;
 const ANALYTICS_REPORT_TIMEOUT_MS = 18_000;
 
@@ -17,7 +19,11 @@ export class AnalyticsProxy {
     @Inject(AnalyticsBridge) private readonly analytics: AnalyticsBridge,
   ) {}
   @Get('api/v1/analytics/context')
-  context(@Req() request: Request, @Res({ passthrough: true }) response: Response) {
+  async context(@Req() request: Request, @Res({ passthrough: true }) response: Response) {
+    await this.auth.store?.rateLimit(
+      `analytics-context:${request.ip ?? 'unknown'}`,
+      ANALYTICS_CONTEXT_RATE_LIMIT,
+    );
     response.setHeader('cache-control', 'no-store');
     return this.analytics.context(request, response);
   }
@@ -52,13 +58,14 @@ export class AnalyticsProxy {
   ])
   async report(@Req() request: Request, @Res() response: Response) {
     if (request.method !== 'GET') throw new ApiError(404, 'NOT_FOUND', 'Маршрут не найден.');
+    if (request.params?.id !== undefined) parseInput(z.uuid(), request.params.id);
+    const url = upstreamUrl(this.auth.config.ANALYTICS_URL, request.path, request.originalUrl);
     const { session } = await this.auth.requireSession(request);
     await this.auth.store.rateLimit(
       'analytics-report:' + session.user.sub,
       ANALYTICS_REPORT_RATE_LIMIT,
     );
     try {
-      const url = upstreamUrl(this.auth.config.ANALYTICS_URL, request.path, request.originalUrl);
       const result = await fetch(url, {
         redirect: 'error',
         signal: AbortSignal.timeout(ANALYTICS_REPORT_TIMEOUT_MS),

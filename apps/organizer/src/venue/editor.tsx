@@ -1,4 +1,4 @@
-import { useState, type KeyboardEvent } from 'react';
+import { useMemo, useState, type KeyboardEvent } from 'react';
 import { Alert, Button, Field, Select } from '@eventflow/ui';
 import { createGridMap, moveSeats, rotateSeats, VenueMapView } from '@eventflow/seat-map';
 import { venueMapSchema, type VenueMap } from '@eventflow/event-contracts';
@@ -12,6 +12,8 @@ import {
   type Layout,
 } from './model';
 import { MapDimensions, VenueFeatures } from './features';
+
+type ErrorZone = 'canvas' | 'selection' | 'dimensions' | 'features' | 'rebuild';
 
 export function VenueEditor({
   layout,
@@ -27,24 +29,39 @@ export function VenueEditor({
   const map = layout.map!;
   const [selected, setSelected] = useState<string[]>([]),
     [history, setHistory] = useState(emptyHistory);
-  const [error, setError] = useState(''),
+  const [error, setError] = useState<{ zone: ErrorZone; message: string } | null>(null),
     [tool, setTool] = useState<'pan' | 'select'>('select');
   const [category, setCategory] = useState(layout.defaultCategoryId),
     [row, setRow] = useState(1);
   const [rows, setRows] = useState(layout.rows),
     [columns, setColumns] = useState(layout.columns);
-  function commit(next: Layout) {
-    if (disabled || JSON.stringify(next) === JSON.stringify(layout)) return;
+
+  const activeCategory = categories.some((c) => c.id === category)
+    ? category
+    : (categories[0]?.id ?? layout.defaultCategoryId);
+
+  const seats = useMemo(() => editorSeats(layout, categories), [layout, categories]);
+
+  function commit(next: Layout, zone: ErrorZone): boolean {
+    if (disabled) return false;
+    if (JSON.stringify(next) === JSON.stringify(layout)) {
+      setError(null);
+      return true;
+    }
     const parsed = venueMapSchema.safeParse(next.map);
     if (!parsed.success) {
-      setError(parsed.error.issues[0]?.message ?? 'Проверьте план зала.');
-      return;
+      setError({ zone, message: parsed.error.issues[0]?.message ?? 'Проверьте план зала.' });
+      return false;
     }
     setHistory(remember(history, layout));
     onChange(next);
-    setError('');
+    setError(null);
+    return true;
   }
-  const changeMap = (next: VenueMap) => commit({ ...layout, map: next });
+
+  const changeMap = (next: VenueMap, zone: ErrorZone = 'canvas') =>
+    commit({ ...layout, map: next }, zone);
+
   function navigate(direction: 'undo' | 'redo') {
     if (disabled) return;
     const result = travel(history, layout, direction);
@@ -53,8 +70,9 @@ export function VenueEditor({
     const ids = new Set(result.value.map?.seats.map((seat) => seat.seatId));
     setSelected((current) => current.filter((id) => ids.has(id)));
     onChange(result.value);
-    setError('');
+    setError(null);
   }
+
   function select(id: string, additive: boolean) {
     if (disabled) return;
     setSelected((current) =>
@@ -65,6 +83,7 @@ export function VenueEditor({
         : [id],
     );
   }
+
   function keyboard(event: KeyboardEvent<HTMLElement>) {
     if ((event.target as HTMLElement).closest('input,select,textarea,[contenteditable]')) return;
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z') {
@@ -73,6 +92,7 @@ export function VenueEditor({
     }
     if (event.key === 'Escape') setSelected([]);
   }
+
   const validGrid =
     Number.isInteger(rows) &&
     Number.isInteger(columns) &&
@@ -81,6 +101,7 @@ export function VenueEditor({
     rows <= 50 &&
     columns <= 50 &&
     rows * columns <= 1000;
+
   return (
     <section className="venue-editor" onKeyDown={keyboard} aria-label="Конструктор зала">
       <p className="muted">
@@ -88,10 +109,20 @@ export function VenueEditor({
         используйте кнопки. Правки сохраняются кнопкой «Сохранить настройки».
       </p>
       <div className="grid-tools">
-        <Button type="button" disabled={!history.past.length} onClick={() => navigate('undo')}>
+        <Button
+          type="button"
+          variant="secondary"
+          disabled={!history.past.length}
+          onClick={() => navigate('undo')}
+        >
           Отменить действие
         </Button>
-        <Button type="button" disabled={!history.future.length} onClick={() => navigate('redo')}>
+        <Button
+          type="button"
+          variant="secondary"
+          disabled={!history.future.length}
+          onClick={() => navigate('redo')}
+        >
           Повторить действие
         </Button>
         <Select
@@ -102,10 +133,14 @@ export function VenueEditor({
           <option value="select">Выбор и перемещение мест</option>
           <option value="pan">Перемещение плана</option>
         </Select>
-        <Button type="button" onClick={() => setSelected(map.seats.map((s) => s.seatId))}>
+        <Button
+          type="button"
+          variant="secondary"
+          onClick={() => setSelected(map.seats.map((s) => s.seatId))}
+        >
           Выделить все
         </Button>
-        <Button type="button" onClick={() => setSelected([])}>
+        <Button type="button" variant="secondary" onClick={() => setSelected([])}>
           Снять выделение
         </Button>
       </div>
@@ -116,10 +151,14 @@ export function VenueEditor({
           min={1}
           max={layout.rows}
           value={row}
-          onChange={(e) => setRow(Number(e.target.value))}
+          onChange={(e) => {
+            const next = Number(e.target.value);
+            if (Number.isInteger(next) && next >= 1) setRow(next);
+          }}
         />
         <Button
           type="button"
+          variant="secondary"
           onClick={() =>
             setSelected(
               map.seats.filter((s) => s.seatId.startsWith(`r${row}-`)).map((s) => s.seatId),
@@ -130,16 +169,16 @@ export function VenueEditor({
         </Button>
       </div>
       <p role="status">Выделено мест: {selected.length}</p>
-      {error && <Alert>{error}</Alert>}
+      {error?.zone === 'canvas' && <Alert>{error.message}</Alert>}
       <VenueMapView
         map={map}
-        seats={editorSeats(layout, categories)}
+        seats={seats}
         selectedIds={selected}
         onSelect={select}
         edit
         disabled={disabled}
         tool={tool}
-        onMove={(ids, dx, dy) => changeMap(moveSeats(map, ids, dx, dy))}
+        onMove={(ids, dx, dy) => changeMap(moveSeats(map, ids, dx, dy), 'canvas')}
         onBoxSelect={(ids, additive) =>
           setSelected((current) => (additive ? [...new Set([...current, ...ids])] : ids))
         }
@@ -158,22 +197,31 @@ export function VenueEditor({
             <Button
               key={label}
               type="button"
-              onClick={() => changeMap(moveSeats(map, selected, dx, dy))}
+              variant="secondary"
+              onClick={() => changeMap(moveSeats(map, selected, dx, dy), 'selection')}
             >
               {label}
             </Button>
           ))}
-          <Button type="button" onClick={() => changeMap(rotateSeats(map, selected, -15))}>
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={() => changeMap(rotateSeats(map, selected, -15), 'selection')}
+          >
             Повернуть −15°
           </Button>
-          <Button type="button" onClick={() => changeMap(rotateSeats(map, selected, 15))}>
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={() => changeMap(rotateSeats(map, selected, 15), 'selection')}
+          >
             Повернуть +15°
           </Button>
         </div>
         <div className="grid-tools">
           <Select
             label="Категория выделенных мест"
-            value={category}
+            value={activeCategory}
             onChange={(e) => setCategory(e.target.value)}
           >
             {categories.map((c) => (
@@ -184,26 +232,40 @@ export function VenueEditor({
           </Select>
           <Button
             type="button"
-            onClick={() => commit(changeSeats(layout, selected, { categoryId: category }))}
+            onClick={() =>
+              commit(changeSeats(layout, selected, { categoryId: activeCategory }), 'selection')
+            }
           >
             Назначить категорию группе
           </Button>
           <Button
             type="button"
-            onClick={() => commit(changeSeats(layout, selected, { disabled: true }))}
+            variant="secondary"
+            onClick={() => commit(changeSeats(layout, selected, { disabled: true }), 'selection')}
           >
             Отключить места
           </Button>
           <Button
             type="button"
-            onClick={() => commit(changeSeats(layout, selected, { disabled: false }))}
+            variant="secondary"
+            onClick={() => commit(changeSeats(layout, selected, { disabled: false }), 'selection')}
           >
             Включить места
           </Button>
         </div>
+        {error?.zone === 'selection' && <Alert>{error.message}</Alert>}
       </fieldset>
-      <MapDimensions key={`${map.width}:${map.height}`} map={map} onChange={changeMap} />
-      <VenueFeatures map={map} onChange={changeMap} />
+      <MapDimensions
+        key={`${map.width}:${map.height}`}
+        map={map}
+        error={error?.zone === 'dimensions' ? error.message : ''}
+        onChange={(next) => changeMap(next, 'dimensions')}
+      />
+      <VenueFeatures
+        map={map}
+        error={error?.zone === 'features' ? error.message : ''}
+        onChange={(next) => changeMap(next, 'features')}
+      />
       <fieldset className="configuration-section">
         <legend>Построить ряды заново</legend>
         <p className="muted">
@@ -217,7 +279,10 @@ export function VenueEditor({
             min={1}
             max={50}
             value={rows}
-            onChange={(e) => setRows(Number(e.target.value))}
+            onChange={(e) => {
+              const raw = e.target.value;
+              setRows(raw === '' ? 0 : Number(raw));
+            }}
           />
           <Field
             label="Мест в новом ряду"
@@ -225,26 +290,34 @@ export function VenueEditor({
             min={1}
             max={50}
             value={columns}
-            onChange={(e) => setColumns(Number(e.target.value))}
+            onChange={(e) => {
+              const raw = e.target.value;
+              setColumns(raw === '' ? 0 : Number(raw));
+            }}
           />
           <Button
             type="button"
+            variant="secondary"
             disabled={!validGrid}
             onClick={() => {
-              commit({
-                ...layout,
-                rows,
-                columns,
-                map: createGridMap(rows, columns),
-                overrides: layout.overrides.filter((s) => s.row <= rows && s.number <= columns),
-              });
-              setSelected([]);
+              const committed = commit(
+                {
+                  ...layout,
+                  rows,
+                  columns,
+                  map: createGridMap(rows, columns),
+                  overrides: layout.overrides.filter((s) => s.row <= rows && s.number <= columns),
+                },
+                'rebuild',
+              );
+              if (committed) setSelected([]);
             }}
           >
             Построить ряды
           </Button>
         </div>
         {!validGrid && <p role="alert">От 1 до 50 рядов и мест, суммарно не более 1 000.</p>}
+        {error?.zone === 'rebuild' && <Alert>{error.message}</Alert>}
       </fieldset>
     </section>
   );

@@ -210,4 +210,34 @@ describe('durable gate scan queue', () => {
       expect((await f.db.scans.toArray())[0]!.sealed).not.toBeNull();
     }
   });
+  it('discard acquires the sync lock and deletes only the target event data', async () => {
+    const f = await fixture();
+    await f.db.capture(f.snapshot, f.credential, f.now);
+    const otherEventId = crypto.randomUUID();
+    await f.db.saveSnapshot({
+      ...f.snapshot,
+      id: crypto.randomUUID(),
+      eventId: otherEventId,
+      manifest: { ...f.snapshot.manifest, eventId: otherEventId },
+    });
+    const lockNames: string[] = [];
+    await f.db.discard('operator', f.snapshot.eventId, async (name, run) => {
+      lockNames.push(name);
+      await run();
+    });
+    expect(lockNames).toEqual(['eventflow-gate-sync:operator']);
+    expect(await f.db.scans.count()).toBe(0);
+    expect(
+      await f.db.snapshots
+        .where('[actorSubject+eventId]')
+        .equals(['operator', f.snapshot.eventId])
+        .count(),
+    ).toBe(0);
+    expect(
+      await f.db.snapshots
+        .where('[actorSubject+eventId]')
+        .equals(['operator', otherEventId])
+        .count(),
+    ).toBe(1);
+  });
 });

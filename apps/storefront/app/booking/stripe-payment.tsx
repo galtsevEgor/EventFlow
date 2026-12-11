@@ -8,6 +8,7 @@ import { formatPrice } from '../format';
 const STRIPE_FORM_LOAD_TIMEOUT_MS = 15_000;
 
 const clients = new Map<string, ReturnType<typeof loadStripe>>();
+
 function client(key: string) {
   let value = clients.get(key);
   if (!value) {
@@ -16,6 +17,7 @@ function client(key: string) {
   }
   return value;
 }
+
 type Props = {
   id: string;
   clientSecret: string;
@@ -23,6 +25,7 @@ type Props = {
   amountMinor: number;
   refresh: () => void;
 };
+
 export default function StripePayment(props: Props) {
   const [stripe] = useState(() => client(props.publishableKey));
   return (
@@ -34,11 +37,11 @@ export default function StripePayment(props: Props) {
         appearance: {
           theme: 'flat',
           variables: {
-            colorPrimary: '#e03e1a',
+            colorPrimary: '#c94d2f',
             colorBackground: '#ffffff',
-            colorText: '#111111',
-            colorDanger: '#e03e1a',
-            borderRadius: '0px',
+            colorText: '#181715',
+            colorDanger: '#c94d2f',
+            borderRadius: '10px',
           },
         },
       }}
@@ -47,19 +50,22 @@ export default function StripePayment(props: Props) {
     </Elements>
   );
 }
+
 function Form({ id, amountMinor, refresh }: Pick<Props, 'id' | 'amountMinor' | 'refresh'>) {
-  const stripe = useStripe(),
-    elements = useElements();
+  const stripe = useStripe();
+  const elements = useElements();
   const active = useRef(false);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
   const [ready, setReady] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
+
   useEffect(() => {
     if (ready) return;
     const timer = setTimeout(() => setLoadFailed(true), STRIPE_FORM_LOAD_TIMEOUT_MS);
     return () => clearTimeout(timer);
   }, [ready]);
+
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (!stripe || !elements || active.current) return;
@@ -72,20 +78,29 @@ function Form({ id, amountMinor, refresh }: Pick<Props, 'id' | 'amountMinor' | '
         confirmParams: { return_url: `${location.origin}/orders/${id}` },
         redirect: 'if_required',
       });
-      if (result.error?.type === 'card_error' || result.error?.type === 'validation_error') {
-        setNotice(result.error.message ?? 'Проверьте данные карты.');
+      if (result.error) {
+        setNotice(
+          result.error.type === 'card_error' || result.error.type === 'validation_error'
+            ? (result.error.message ?? 'Проверьте данные карты.')
+            : (result.error.message ?? 'Не удалось подтвердить оплату. Попробуйте ещё раз.'),
+        );
         active.current = false;
         setBusy(false);
-      } else setNotice('Уточняем результат на сервере. Повторно не оплачивайте.');
+      } else {
+        setNotice('Уточняем результат на сервере. Повторно не оплачивайте.');
+      }
     } catch {
       setNotice('Ответ не получен. Уточняем результат на сервере; повторно не оплачивайте.');
+      active.current = false;
+      setBusy(false);
     } finally {
       refresh();
     }
   }
+
   return (
     <form className="payment-form" onSubmit={(event) => void submit(event)}>
-      <p className="payment-badge">Stripe sandbox · только тестовые карты</p>
+      <p className="payment-badge">Тестовый режим оплаты · используйте тестовую карту</p>
       <PaymentElement
         onReady={() => {
           setReady(true);

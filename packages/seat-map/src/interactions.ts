@@ -1,7 +1,7 @@
 import { hitSeat, normalizedRect, screenToWorld, seatsInRect, zoomViewport } from './geometry.js';
-import { canSelect, describeSeat } from './presentation.js';
+import { canSelect, indexSeats } from './presentation.js';
 import type { SceneState } from './draw.js';
-import type { Point } from './types.js';
+import type { Point, Viewport } from './types.js';
 
 type Gesture = {
   start: Point;
@@ -13,17 +13,52 @@ type Gesture = {
   additive: boolean;
   moved: boolean;
 };
-type Control = { get: () => SceneState; draw: () => void; hover: (label: string) => void };
+type Control = {
+  get: () => SceneState;
+  draw: () => void;
+  hover: (id: string | undefined) => void;
+  setView: (view: Viewport) => void;
+  zoom: (factor: number, anchor: Point) => void;
+};
 const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
 const midpoint = (a: Point, b: Point): Point => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
 
-export function bindInteractions(host: HTMLElement, control: Control): () => void {
+export function bindInteractions(host: HTMLElement, control: Control) {
   const pointers = new Map<number, Point>();
+  const scrollTarget = host.ownerDocument?.defaultView;
+  let rect = host.getBoundingClientRect();
+  let pageHeight = host.clientHeight;
   let gesture: Gesture | undefined;
   let pinched = false;
-  const position = (event: MouseEvent): Point => {
-    const rect = host.getBoundingClientRect();
-    return { x: event.clientX - rect.left, y: event.clientY - rect.top };
+  let hoverPoint: Point | undefined;
+  let previewedId: string | undefined;
+  const refreshBounds = () => {
+    rect = host.getBoundingClientRect();
+    pageHeight = host.clientHeight;
+  };
+  const position = (x: number, y: number): Point => ({
+    x: x - rect.left,
+    y: y - rect.top,
+  });
+  const refreshHover = (): boolean => {
+    const state = control.get();
+    const { props, view } = state;
+    const hit =
+      hoverPoint && hitSeat(props.map, screenToWorld(position(hoverPoint.x, hoverPoint.y), view));
+    const seat = hit === undefined ? undefined : indexSeats(props.seats).get(hit);
+    if (previewedId !== seat?.seatId) {
+      previewedId = seat?.seatId;
+      control.hover(previewedId);
+    }
+    const next = seat && canSelect(seat, props) ? seat.seatId : undefined;
+    if (state.hoveredId === next) return false;
+    if (next === undefined) delete state.hoveredId;
+    else state.hoveredId = next;
+    return true;
+  };
+  const leave = () => {
+    hoverPoint = undefined;
+    if (refreshHover()) control.draw();
   };
   const clearPreview = () => {
     const state = control.get();
@@ -32,22 +67,24 @@ export function bindInteractions(host: HTMLElement, control: Control): () => voi
   };
   const down = (event: PointerEvent) => {
     if (event.button !== 0) return;
-    const point = position(event),
+    const point = position(event.clientX, event.clientY),
       state = control.get(),
       props = state.props;
+    control.setView(state.view);
     host.setPointerCapture(event.pointerId);
     pointers.set(event.pointerId, point);
     if (pointers.size > 1) {
       pinched = true;
       gesture = undefined;
       clearPreview();
+      leave();
       control.draw();
       return;
     }
     pinched = false;
     const world = screenToWorld(point, state.view);
     const hit = hitSeat(props.map, world);
-    const seat = props.seats.find((s) => s.seatId === hit);
+    const seat = hit === undefined ? undefined : indexSeats(props.seats).get(hit);
     const id = seat && canSelect(seat, props) ? hit : undefined;
     const additive = event.shiftKey || event.ctrlKey || event.metaKey;
     const kind =
@@ -72,7 +109,7 @@ export function bindInteractions(host: HTMLElement, control: Control): () => voi
     };
   };
   const move = (event: PointerEvent) => {
-    const point = position(event),
+    const point = position(event.clientX, event.clientY),
       state = control.get();
     const old = pointers.get(event.pointerId);
     if (old && pointers.size >= 2) {
@@ -81,13 +118,14 @@ export function bindInteractions(host: HTMLElement, control: Control): () => voi
       if (other) {
         const before = midpoint(old, other),
           after = midpoint(point, other);
-        state.view = zoomViewport(
+        const view = zoomViewport(
           state.view,
           distance(point, other) / Math.max(1, distance(old, other)),
           before,
         );
-        state.view.x += after.x - before.x;
-        state.view.y += after.y - before.y;
+        view.x += after.x - before.x;
+        view.y += after.y - before.y;
+        control.setView(view);
         control.draw();
       }
       return;
@@ -98,11 +136,11 @@ export function bindInteractions(host: HTMLElement, control: Control): () => voi
       if (gesture.kind === 'click' && gesture.moved) gesture.kind = 'pan';
       const world = screenToWorld(point, state.view);
       if (gesture.kind === 'pan') {
-        state.view = {
+        control.setView({
           ...state.view,
           x: state.view.x + point.x - gesture.last.x,
           y: state.view.y + point.y - gesture.last.y,
-        };
+        });
       } else if (gesture.moved && gesture.kind === 'move') {
         state.preview = {
           ids: gesture.ids,
@@ -111,18 +149,13 @@ export function bindInteractions(host: HTMLElement, control: Control): () => voi
       } else if (gesture.moved && gesture.kind === 'box')
         state.box = normalizedRect(gesture.world, world);
       gesture.last = point;
+      if (gesture.moved) leave();
       control.draw();
       return;
     }
-    const id = hitSeat(state.props.map, screenToWorld(point, state.view));
-    const seat = state.props.seats.find((s) => s.seatId === id);
-    control.hover(seat ? describeSeat(seat, state.props.currency) : '');
-    const nextHover = seat && canSelect(seat, state.props) ? seat.seatId : undefined;
-    if (state.hoveredId !== nextHover) {
-      if (nextHover) state.hoveredId = nextHover;
-      else delete state.hoveredId;
-      control.draw();
-    }
+    if (old) return;
+    hoverPoint = { x: event.clientX, y: event.clientY };
+    if (refreshHover()) control.draw();
   };
   const up = (event: PointerEvent) => {
     const state = control.get(),
@@ -136,7 +169,7 @@ export function bindInteractions(host: HTMLElement, control: Control): () => voi
       } else if (gesture.moved && gesture.kind === 'box' && state.box && !props.disabled) {
         props.onBoxSelect?.(seatsInRect(props.map, state.box), gesture.additive);
       } else if (!gesture.moved && gesture.id && gesture.kind !== 'pan') {
-        const seat = props.seats.find((s) => s.seatId === gesture!.id);
+        const seat = indexSeats(props.seats).get(gesture.id);
         if (seat && canSelect(seat, props)) props.onSelect(gesture.id, gesture.additive);
       }
     }
@@ -153,37 +186,33 @@ export function bindInteractions(host: HTMLElement, control: Control): () => voi
   };
   const wheel = (event: WheelEvent) => {
     event.preventDefault();
-    const state = control.get();
-    state.view = zoomViewport(
-      state.view,
-      Math.exp(-Math.max(-100, Math.min(100, event.deltaY)) * 0.008),
-      position(event),
-    );
-    control.draw();
+    const unit = event.deltaMode === 1 ? 32 : event.deltaMode === 2 ? pageHeight : 1;
+    const delta = Math.max(-100, Math.min(100, event.deltaY * unit));
+    control.zoom(Math.exp(-delta * 0.008), position(event.clientX, event.clientY));
   };
-  const leave = () => {
-    control.hover('');
-    const state = control.get();
-    if (state.hoveredId !== undefined) {
-      delete state.hoveredId;
-      control.draw();
-    }
-  };
+  host.addEventListener('pointerenter', refreshBounds);
   host.addEventListener('pointerdown', down);
   host.addEventListener('pointermove', move);
   host.addEventListener('pointerup', up);
   host.addEventListener('pointercancel', cancel);
   host.addEventListener('pointerleave', leave);
   host.addEventListener('wheel', wheel, { passive: false });
-  return () => {
-    host.removeEventListener('pointerdown', down);
-    host.removeEventListener('pointermove', move);
-    host.removeEventListener('pointerup', up);
-    host.removeEventListener('pointercancel', cancel);
-    host.removeEventListener('pointerleave', leave);
-    host.removeEventListener('wheel', wheel);
-    for (const id of pointers.keys())
-      if (host.hasPointerCapture(id)) host.releasePointerCapture(id);
-    pointers.clear();
+  scrollTarget?.addEventListener('scroll', refreshBounds, { capture: true, passive: true });
+  return {
+    refreshBounds,
+    refreshHover,
+    destroy() {
+      host.removeEventListener('pointerenter', refreshBounds);
+      host.removeEventListener('pointerdown', down);
+      host.removeEventListener('pointermove', move);
+      host.removeEventListener('pointerup', up);
+      host.removeEventListener('pointercancel', cancel);
+      host.removeEventListener('pointerleave', leave);
+      host.removeEventListener('wheel', wheel);
+      scrollTarget?.removeEventListener('scroll', refreshBounds, true);
+      for (const id of pointers.keys())
+        if (host.hasPointerCapture(id)) host.releasePointerCapture(id);
+      pointers.clear();
+    },
   };
 }

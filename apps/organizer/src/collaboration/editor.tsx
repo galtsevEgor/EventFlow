@@ -4,9 +4,10 @@ import { EditorView, keymap } from '@codemirror/view';
 import { defaultKeymap } from '@codemirror/commands';
 import { yCollab, yUndoManagerKeymap } from 'y-codemirror.next';
 import { MAX_DESCRIPTION_LENGTH } from '@eventflow/collaboration';
-import { Button } from '@eventflow/ui';
+import { Alert, Button } from '@eventflow/ui';
 import { invalidateEventList } from '../event-queries';
 import { DraftClient, type EditorStatus } from './client';
+
 const initial: EditorStatus = {
   ready: false,
   canEdit: false,
@@ -30,6 +31,7 @@ export function CollaborativeEditor({
   const current = useRef<DraftClient | null>(null);
   const [status, setStatus] = useState(initial);
   const [length, setLength] = useState(0);
+
   useEffect(() => {
     const writable = new Compartment();
     let view: EditorView | undefined;
@@ -38,10 +40,10 @@ export function CollaborativeEditor({
       organizationId,
       eventId,
       subject,
-      (status) => {
-        setStatus(status);
-        if (editable !== status.canEdit) {
-          editable = status.canEdit;
+      (nextStatus) => {
+        setStatus(nextStatus);
+        if (editable !== nextStatus.canEdit) {
+          editable = nextStatus.canEdit;
           queueMicrotask(() =>
             view?.dispatch({
               effects: writable.reconfigure([
@@ -92,16 +94,20 @@ export function CollaborativeEditor({
       current.current = null;
     };
   }, [organizationId, eventId, subject]);
+
   const label =
     status.connection === 'blocked'
       ? 'Синхронизация остановлена'
-      : status.connection === 'offline'
-        ? 'Нет связи — изменения сохраняются локально'
-        : status.connection === 'connecting'
-          ? 'Подключение…'
-          : status.dirty
-            ? 'Сохранение…'
-            : 'Сохранено на сервере';
+      : status.connection === 'unavailable'
+        ? 'Совместный редактор недоступен на сервере'
+        : status.connection === 'offline'
+          ? 'Нет связи — изменения сохраняются локально'
+          : status.connection === 'connecting'
+            ? 'Подключение…'
+            : status.dirty
+              ? 'Сохранение…'
+              : 'Сохранено на сервере';
+
   function download() {
     const text = current.current?.doc.getText('description').toString() ?? '';
     const url = URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' }));
@@ -111,6 +117,7 @@ export function CollaborativeEditor({
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
+
   return (
     <section className="collaborative-editor" aria-label="Совместный редактор">
       <div className="editor-status" role="status">
@@ -118,7 +125,11 @@ export function CollaborativeEditor({
       </div>
       <p className="muted">
         Описание черновика · {length}/{MAX_DESCRIPTION_LENGTH} ·{' '}
-        {status.ready && !status.canEdit ? 'Только чтение' : 'Правки сохраняются автоматически'}
+        {status.connection === 'unavailable'
+          ? 'Совместное редактирование не поддерживается'
+          : status.ready && !status.canEdit
+            ? 'Только чтение'
+            : 'Правки сохраняются автоматически'}
       </p>
       <ul className="editor-members" aria-label="Участники редактора">
         {status.members.map((peer) => (
@@ -130,9 +141,9 @@ export function CollaborativeEditor({
       </ul>
       <div className="editor-surface" ref={container} />
       {(status.error || status.copyError) && (
-        <p role="alert">
+        <Alert>
           {status.error} {status.copyError}
-        </p>
+        </Alert>
       )}
       <p className="muted">
         Локальная копия хранится в этой вкладке до 24 часов. Публикуются только подтверждённые
@@ -142,9 +153,9 @@ export function CollaborativeEditor({
         <Button variant="secondary" onClick={download}>
           Скачать текст
         </Button>
-        {status.connection === 'offline' && (
+        {(status.connection === 'offline' || status.connection === 'unavailable') && (
           <Button variant="secondary" onClick={() => current.current?.reconnect()}>
-            Подключиться снова
+            {status.connection === 'unavailable' ? 'Проверить подключение' : 'Подключиться снова'}
           </Button>
         )}
       </div>

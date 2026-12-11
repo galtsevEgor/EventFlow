@@ -1,7 +1,9 @@
-import { useState } from 'react';
+import { memo, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { Button, Loading } from '@eventflow/ui';
 import { formatPercent, formatUtcDateTime } from '@eventflow/ui/format';
+import { RollingNumber, SPRING_TACTILE } from '@eventflow/ui/motion';
 import {
   analyticsReportSchema,
   analyticsPeriodSchema,
@@ -22,23 +24,199 @@ const labels = {
   confirmed: 'Покупки',
 } as const;
 type Metric = keyof typeof labels;
+type SeriesPoint = { date: string; current: number; previous: number };
+
+const TrendTable = memo(function TrendTable({
+  metric,
+  series,
+  onSelect,
+}: {
+  metric: Metric;
+  series: SeriesPoint[];
+  onSelect: (index: number) => void;
+}) {
+  return (
+    <details>
+      <summary>Данные графика</summary>
+      <div
+        className="sales-table-scroll"
+        tabIndex={0}
+        role="region"
+        aria-label="Таблица динамики по дням"
+      >
+        <table>
+          <caption>{labels[metric] + ' по дням UTC'}</caption>
+          <thead>
+            <tr>
+              <th>Дата</th>
+              <th>Выбранный</th>
+              <th>Предыдущий</th>
+            </tr>
+          </thead>
+          <tbody>
+            {series.map((d, i) => (
+              <tr key={d.date}>
+                <th>
+                  <button type="button" onFocus={() => onSelect(i)} onClick={() => onSelect(i)}>
+                    {d.date}
+                  </button>
+                </th>
+                <td>{d.current}</td>
+                <td>{d.previous}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </details>
+  );
+});
+
+const TrendInteractiveChart = memo(function TrendInteractiveChart({
+  metric,
+  series,
+  max,
+}: {
+  metric: Metric;
+  series: SeriesPoint[];
+  max: number;
+}) {
+  const reduced = useReducedMotion();
+  const [active, setActive] = useState<number | null>(null);
+  const safeActive = active !== null && active >= 0 && active < series.length ? active : null;
+  const activePoint = safeActive !== null ? (series[safeActive] ?? null) : null;
+  const days = Math.max(1, series.length);
+  const slotWidth = 600 / days;
+  const barWidth = Math.max(2, 270 / days);
+  const tooltipPercent =
+    safeActive !== null ? Math.min(86, Math.max(14, ((safeActive + 0.5) / days) * 100)) : 50;
+
+  return (
+    <>
+      <div className="chart-stage" onMouseLeave={() => setActive(null)}>
+        <AnimatePresence>
+          {activePoint && (
+            <motion.div
+              key={`${metric}:${activePoint.date}`}
+              className="chart-tooltip"
+              style={{ left: `${tooltipPercent}%` }}
+              initial={reduced ? false : { opacity: 0, y: 4, scale: 0.96 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={reduced ? { opacity: 0 } : { opacity: 0, y: 4, scale: 0.96 }}
+              transition={reduced ? { duration: 0 } : SPRING_TACTILE}
+              aria-hidden="true"
+            >
+              <strong>{activePoint.date}</strong>
+              <span>
+                {labels[metric]}: {activePoint.current}
+              </span>
+              <small>Предыдущий период: {activePoint.previous}</small>
+            </motion.div>
+          )}
+        </AnimatePresence>
+        <svg viewBox="0 0 620 180" role="img" aria-label={labels[metric] + ' по дням'}>
+          <line x1="10" y1="50" x2="610" y2="50" stroke="#e5e0d8" strokeDasharray="3 4" />
+          <line x1="10" y1="105" x2="610" y2="105" stroke="#e5e0d8" strokeDasharray="3 4" />
+          <line x1="10" y1="160" x2="610" y2="160" stroke="#cfc9be" strokeWidth="1.5" />
+          {series.map((item, i) => {
+            const prevHeight = (item.previous / max) * 140;
+            const currHeight = (item.current / max) * 140;
+            return (
+              <g key={item.date} onMouseEnter={() => setActive(i)} onFocus={() => setActive(i)}>
+                <rect
+                  x={i * slotWidth + 10}
+                  y={0}
+                  width={slotWidth}
+                  height={180}
+                  fill="transparent"
+                />
+                <motion.rect
+                  x={i * slotWidth + 10}
+                  y={160 - prevHeight}
+                  width={barWidth}
+                  height={prevHeight}
+                  rx={4}
+                  fill="#d8d2c7"
+                  style={{ transformBox: 'fill-box', transformOrigin: 'bottom' }}
+                  initial={reduced ? false : { scaleY: 0 }}
+                  animate={{ scaleY: 1 }}
+                  transition={
+                    reduced
+                      ? { duration: 0 }
+                      : {
+                          duration: 0.36,
+                          delay: Math.min(i * 0.014, 0.24),
+                          ease: [0.22, 1, 0.36, 1],
+                        }
+                  }
+                />
+                <motion.rect
+                  x={i * slotWidth + 10 + 280 / days}
+                  y={160 - currHeight}
+                  width={barWidth}
+                  height={currHeight}
+                  rx={4}
+                  fill={safeActive === i ? '#c94d2f' : '#2c2a27'}
+                  style={{ transformBox: 'fill-box', transformOrigin: 'bottom' }}
+                  initial={reduced ? false : { scaleY: 0 }}
+                  animate={{ scaleY: 1 }}
+                  transition={
+                    reduced
+                      ? { duration: 0 }
+                      : {
+                          duration: 0.38,
+                          delay: Math.min(i * 0.014 + 0.04, 0.28),
+                          ease: [0.22, 1, 0.36, 1],
+                        }
+                  }
+                />
+                <title>{item.date + ': ' + item.current + '; предыдущий ' + item.previous}</title>
+              </g>
+            );
+          })}
+        </svg>
+      </div>
+      <p aria-live="polite">
+        {!activePoint
+          ? 'Наведите на столбец или выберите дату в таблице.'
+          : `${activePoint.date}: ${activePoint.current}; предыдущий ${activePoint.previous}`}
+      </p>
+      <TrendTable metric={metric} series={series} onSelect={setActive} />
+    </>
+  );
+});
+
 function Trend({ report }: { report: AnalyticsReportData }) {
-  const [metric, setMetric] = useState<Metric>('confirmed'),
-    [active, setActive] = useState<number | null>(null);
-  const days =
-    Math.round((Date.parse(report.period.to) - Date.parse(report.period.from)) / 86400000) + 1;
-  const series = Array.from({ length: days }, (_, i) => {
-    const date = day(new Date(Date.parse(report.period.from) + i * 86400000));
-    const prev = day(new Date(Date.parse(report.previousPeriod.from) + i * 86400000));
-    const value = (rows: AnalyticsReportData['current']['groups'], d: string) =>
-      rows.filter((r) => r.date === d).reduce((n, r) => n + r[metric], 0);
-    return {
-      date,
-      current: value(report.current.groups, date),
-      previous: value(report.previous.groups, prev),
-    };
-  });
-  const max = Math.max(1, ...series.flatMap((d) => [d.current, d.previous]));
+  const [metric, setMetric] = useState<Metric>('confirmed');
+
+  const { series, max } = useMemo(() => {
+    const days = Math.max(
+      1,
+      Math.round((Date.parse(report.period.to) - Date.parse(report.period.from)) / 86400000) + 1,
+    );
+    const currentByDate = new Map<string, number>();
+    for (const row of report.current.groups) {
+      currentByDate.set(row.date, (currentByDate.get(row.date) ?? 0) + row[metric]);
+    }
+    const previousByDate = new Map<string, number>();
+    for (const row of report.previous.groups) {
+      previousByDate.set(row.date, (previousByDate.get(row.date) ?? 0) + row[metric]);
+    }
+    const fromMs = Date.parse(report.period.from);
+    const prevFromMs = Date.parse(report.previousPeriod.from);
+    const computedSeries = Array.from({ length: days }, (_, i) => {
+      const date = day(new Date(fromMs + i * 86400000));
+      const prev = day(new Date(prevFromMs + i * 86400000));
+      return {
+        date,
+        current: currentByDate.get(date) ?? 0,
+        previous: previousByDate.get(prev) ?? 0,
+      };
+    });
+    const peak = Math.max(1, ...computedSeries.flatMap((d) => [d.current, d.previous]));
+    return { series: computedSeries, max: peak };
+  }, [report, metric]);
+
   return (
     <figure className="product-trend">
       <figcaption>Динамика и предыдущий период</figcaption>
@@ -53,72 +231,11 @@ function Trend({ report }: { report: AnalyticsReportData }) {
         </select>
       </label>
       <p>Чёрный — выбранный период; серый — предыдущий период той же длины.</p>
-      <svg viewBox="0 0 620 180" role="img" aria-label={labels[metric] + ' по дням'}>
-        <line x1="10" y1="50" x2="610" y2="50" stroke="#e5e0d8" strokeDasharray="3 4" />
-        <line x1="10" y1="105" x2="610" y2="105" stroke="#e5e0d8" strokeDasharray="3 4" />
-        <line x1="10" y1="160" x2="610" y2="160" stroke="#cfc9be" strokeWidth="1.5" />
-        {series.map((item, i) => (
-          <g key={item.date} onMouseEnter={() => setActive(i)} onMouseLeave={() => setActive(null)}>
-            <rect
-              x={(i * 600) / days + 10}
-              y={160 - (item.previous / max) * 140}
-              width={Math.max(2, 270 / days)}
-              height={(item.previous / max) * 140}
-              rx={4}
-              fill="#d8d2c7"
-            />
-            <rect
-              x={(i * 600) / days + 10 + 280 / days}
-              y={160 - (item.current / max) * 140}
-              width={Math.max(2, 270 / days)}
-              height={(item.current / max) * 140}
-              rx={4}
-              fill={active === i ? '#c94d2f' : '#2c2a27'}
-            />
-            <title>{item.date + ': ' + item.current + '; предыдущий ' + item.previous}</title>
-          </g>
-        ))}
-      </svg>
-      <p aria-live="polite">
-        {active === null
-          ? 'Наведите на столбец или выберите дату в таблице.'
-          : series[active]?.date +
-            ': ' +
-            series[active]?.current +
-            '; предыдущий ' +
-            series[active]?.previous}
-      </p>
-      <details>
-        <summary>Данные графика</summary>
-        <div className="sales-table-scroll">
-          <table>
-            <caption>{labels[metric] + ' по дням UTC'}</caption>
-            <thead>
-              <tr>
-                <th>Дата</th>
-                <th>Выбранный</th>
-                <th>Предыдущий</th>
-              </tr>
-            </thead>
-            <tbody>
-              {series.map((d, i) => (
-                <tr key={d.date}>
-                  <th>
-                    <button type="button" onFocus={() => setActive(i)} onClick={() => setActive(i)}>
-                      {d.date}
-                    </button>
-                  </th>
-                  <td>{d.current}</td>
-                  <td>{d.previous}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </details>
+      <TrendInteractiveChart metric={metric} series={series} max={max} />
     </figure>
   );
 }
+
 export function ProductAnalytics({ id }: { id: string }) {
   const [from, setFrom] = useState(() => day(new Date(Date.now() - 6 * 86400000))),
     [to, setTo] = useState(() => day(new Date()));
@@ -150,7 +267,7 @@ export function ProductAnalytics({ id }: { id: string }) {
   });
   const data = report.data;
   return (
-    <section className="panel product-analytics">
+    <section className="product-analytics" aria-label="Продуктовая аналитика">
       <h2>Продуктовая аналитика</h2>
       <p>
         Сессия браузера — до 24 часов. Воронка: первый показ карточки или прямое открытие → просмотр
@@ -198,7 +315,7 @@ export function ProductAnalytics({ id }: { id: string }) {
         </label>
       </div>
       {!valid.success && <p role="alert">Выберите корректный период до 31 дня.</p>}
-      <ErrorMessage error={report.error} />
+      <ErrorMessage error={report.error ?? events.error} />
       {report.isError && (
         <Button onClick={() => void report.refetch()}>Повторить загрузку аналитики</Button>
       )}
@@ -227,21 +344,23 @@ export function ProductAnalytics({ id }: { id: string }) {
               <div key={key}>
                 <dt>{label}</dt>
                 <dd>
-                  {data.current[key as Metric]} <small>ранее {data.previous[key as Metric]}</small>
+                  <RollingNumber value={String(data.current[key as Metric])} />
+                  <small>ранее {data.previous[key as Metric]}</small>
                 </dd>
               </div>
             ))}
             <div>
               <dt>Конверсия в покупку</dt>
               <dd>
-                {formatPercent(data.current.conversion)}{' '}
+                <RollingNumber value={formatPercent(data.current.conversion)} />
                 <small>ранее {formatPercent(data.previous.conversion)}</small>
               </dd>
             </div>
             <div>
-              <dt>CTR поиска</dt>
+              <dt>Переходы из поиска</dt>
               <dd>
-                {formatPercent(data.current.ctr)} <small>клики / сессии с показом из поиска</small>
+                <RollingNumber value={formatPercent(data.current.ctr)} />
+                <small>клики / сессии с показом из поиска</small>
               </dd>
             </div>
           </dl>

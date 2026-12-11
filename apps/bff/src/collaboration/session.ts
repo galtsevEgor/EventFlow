@@ -137,8 +137,13 @@ export class DocumentSession {
       const next = await this.access.load();
       if (this.closed) return;
       await this.syncMembers();
-      if (next.version > this.snapshot.version || next.canEdit !== this.snapshot.canEdit) {
-        if (next.version >= this.snapshot.version) this.snapshot = next;
+      const changedEpoch = next.epoch !== this.snapshot.epoch;
+      if (
+        changedEpoch ||
+        next.version > this.snapshot.version ||
+        next.canEdit !== this.snapshot.canEdit
+      ) {
+        if (changedEpoch || next.version >= this.snapshot.version) this.snapshot = next;
         this.send({ type: 'snapshot', snapshot: this.snapshot, peerId: this.peerId });
       }
     } catch (error) {

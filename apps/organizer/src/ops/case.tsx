@@ -1,5 +1,6 @@
 import { useCallback, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { motion, useReducedMotion } from 'motion/react';
 import { Badge, Button, Loading } from '@eventflow/ui';
 import { formatLocalDateTime, formatMoney } from '@eventflow/ui/format';
 import { EVENT_CURRENCY } from '@eventflow/event-contracts';
@@ -11,6 +12,7 @@ import { readPending, recoveryKey } from './pending';
 
 const ACTIVE_CASE_POLL_WINDOW_MS = 120_000;
 const ACTIVE_CASE_POLL_INTERVAL_MS = 3_000;
+const unexpectedCaseError = new Error('Некорректный ответ карточки инцидента.');
 
 export function OperatorCase({
   actor,
@@ -21,6 +23,7 @@ export function OperatorCase({
   target: Target;
   canRecover: boolean;
 }) {
+  const reduced = useReducedMotion();
   const [pollUntil, setPollUntil] = useState(() => Date.now() + ACTIVE_CASE_POLL_WINDOW_MS),
     button = useRef<HTMLButtonElement>(null);
   const detail = useQuery({
@@ -31,12 +34,15 @@ export function OperatorCase({
           params: { path: target },
         }),
       ),
-    refetchInterval: (query) =>
-      query.state.data &&
-      (isWorking(query.state.data.issue.state) || readPending(recoveryKey(actor, target))) &&
-      Date.now() < pollUntil
+    refetchInterval: (query) => {
+      const issue = query.state.data?.issue;
+      return issue &&
+        typeof issue.state === 'string' &&
+        (isWorking(issue.state) || readPending(recoveryKey(actor, target))) &&
+        Date.now() < pollUntil
         ? ACTIVE_CASE_POLL_INTERVAL_MS
-        : false,
+        : false;
+    },
   });
   const refetch = detail.refetch;
   const refresh = useCallback(
@@ -48,6 +54,14 @@ export function OperatorCase({
     [refetch],
   );
   const data = detail.data;
+  const issue =
+    data?.issue && typeof data.issue === 'object' && typeof data.issue.state === 'string'
+      ? data.issue
+      : null;
+  const facts = data?.facts && typeof data.facts === 'object' ? data.facts : null;
+  const actions = Array.isArray(data?.actions) ? data.actions : [];
+  const hasValidDetail = Boolean(issue && facts && typeof data?.version === 'string');
+
   return (
     <section className="panel ops-case" aria-label="Карточка расследования">
       <a href={`/organizer/ops?source=${target.service}`}>← К списку проблем</a>
@@ -66,52 +80,56 @@ export function OperatorCase({
           Обновить статус
         </Button>
       </div>
-      <ErrorMessage error={detail.error} />
+      <ErrorMessage
+        error={detail.error ?? (data && !hasValidDetail ? unexpectedCaseError : null)}
+      />
       {detail.isPending && <Loading />}
-      {data && (
-        <>
-          <Badge>{stateName(data.issue.state)}</Badge>
+      {data && hasValidDetail && issue && facts && (
+        <motion.div
+          initial={reduced ? false : { opacity: 0, y: 6 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={reduced ? { duration: 0 } : { duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+        >
+          <Badge>{stateName(issue.state)}</Badge>
           {detail.isError && <p className="muted">Показаны последние полученные данные.</p>}
           <dl className="ops-facts">
             <div>
               <dt>Дата записи</dt>
-              <dd>{formatLocalDateTime(data.issue.recordedAt)}</dd>
+              <dd>{formatLocalDateTime(issue.recordedAt)}</dd>
             </div>
             <div>
               <dt>Попытки обработки</dt>
-              <dd>{data.facts.attempts}</dd>
+              <dd>{facts.attempts ?? 0}</dd>
             </div>
-            {data.facts.amountMinor !== undefined && (
+            {facts.amountMinor !== undefined && (
               <div>
                 <dt>Сумма операции</dt>
-                <dd>
-                  {formatMoney(data.facts.amountMinor, data.facts.currency ?? EVENT_CURRENCY)}
-                </dd>
+                <dd>{formatMoney(facts.amountMinor, facts.currency ?? EVENT_CURRENCY)}</dd>
               </div>
             )}
-            {data.issue.code && (
+            {issue.code && (
               <div>
                 <dt>Код причины</dt>
-                <dd>{data.issue.code}</dd>
+                <dd>{issue.code}</dd>
               </div>
             )}
-            {data.facts.bookingState && (
+            {facts.bookingState && (
               <div>
                 <dt>Состояние связи с заказом</dt>
-                <dd>{stateName(data.facts.bookingState)}</dd>
+                <dd>{stateName(facts.bookingState)}</dd>
               </div>
             )}
-            {data.facts.nextRunAt && isWorking(data.issue.state) && (
+            {facts.nextRunAt && isWorking(issue.state) && (
               <div>
                 <dt>План обработки</dt>
-                <dd>{formatLocalDateTime(data.facts.nextRunAt)}</dd>
+                <dd>{formatLocalDateTime(facts.nextRunAt)}</dd>
               </div>
             )}
           </dl>
-          {data.issue.orderId && (
+          {issue.orderId && (
             <section aria-label="Связанный заказ">
               <h3>Связанный заказ</h3>
-              <p className="ops-id">{data.issue.orderId}</p>
+              <p className="ops-id">{issue.orderId}</p>
               {data.orderStatus === 'available' && data.order ? (
                 <p>
                   {stateName(data.order.state)} · {data.order.seatCount} мест ·{' '}
@@ -120,8 +138,8 @@ export function OperatorCase({
               ) : (
                 <p role="status">
                   {data.orderStatus === 'missing'
-                    ? 'Заказ не найден в Booking.'
-                    : 'Booking временно недоступен. Статус заказа не подтверждён.'}
+                    ? 'Заказ не найден в системе бронирования.'
+                    : 'Система бронирования временно недоступна. Статус заказа не подтверждён.'}
                 </p>
               )}
             </section>
@@ -145,16 +163,16 @@ export function OperatorCase({
           ) : (
             <p className="muted">Режим просмотра. Запуск восстановления недоступен.</p>
           )}
-          {isWorking(data.issue.state) && Date.now() >= pollUntil && (
+          {isWorking(issue.state) && Date.now() >= pollUntil && (
             <p role="status">Обработка продолжается. Обновите статус вручную.</p>
           )}
           <section aria-label="Журнал действий">
             <h3>Журнал действий</h3>
-            {data.actions.length === 0 ? (
+            {actions.length === 0 ? (
               <p>Ручных действий пока нет.</p>
             ) : (
               <ol className="ops-audit">
-                {data.actions.map((action) => (
+                {actions.map((action) => (
                   <li key={action.key}>
                     <strong>
                       {action.actorType === 'HUMAN' ? 'Оператор' : 'Служебная операция'}
@@ -169,7 +187,7 @@ export function OperatorCase({
               </ol>
             )}
           </section>
-        </>
+        </motion.div>
       )}
     </section>
   );

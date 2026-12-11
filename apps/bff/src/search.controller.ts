@@ -1,5 +1,5 @@
-import { Controller, Get, Inject, Query, Res } from '@nestjs/common';
-import type { Response } from 'express';
+import { Controller, Get, Inject, Query, Req, Res } from '@nestjs/common';
+import type { Request, Response } from 'express';
 import { ApiError, parseInput } from '@eventflow/service-runtime';
 import {
   MAX_SEARCH_SUGGESTIONS,
@@ -10,6 +10,8 @@ import {
 import { AnalyticsBridge } from './analytics/service';
 import { AuthService } from './auth/auth.service';
 
+const SEARCH_READ_RATE_LIMIT = 120;
+
 @Controller('api/v1/search')
 export class SearchProxy {
   constructor(
@@ -19,13 +21,23 @@ export class SearchProxy {
   @Get('events') async list(
     @Query() input: unknown,
     @Res({ passthrough: true }) response: Response,
+    @Req() request: Request,
   ) {
+    await this.auth.store?.rateLimit(
+      `search-events:${request.ip ?? 'unknown'}`,
+      SEARCH_READ_RATE_LIMIT,
+    );
     return this.read(input, response, false);
   }
   @Get('suggest') async suggest(
     @Query() input: unknown,
     @Res({ passthrough: true }) response: Response,
+    @Req() request: Request,
   ) {
+    await this.auth.store?.rateLimit(
+      `search-suggest:${request.ip ?? 'unknown'}`,
+      SEARCH_READ_RATE_LIMIT,
+    );
     return this.read(input, response, true);
   }
   private async read(input: unknown, response: Response, suggest: boolean) {

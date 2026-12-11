@@ -50,8 +50,8 @@ export function GateScanInput({
           <Button
             type="button"
             variant="secondary"
-            disabled={disabled}
-            onClick={() => setCamera(!camera)}
+            disabled={!camera && disabled}
+            onClick={() => setCamera((open) => !open)}
           >
             {camera ? 'Закрыть камеру' : 'Открыть камеру'}
           </Button>

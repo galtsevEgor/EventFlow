@@ -31,7 +31,7 @@ export class RecommendationsProxy {
       path === '/api/v1/recommendations/profile' && ['GET', 'PUT'].includes(request.method);
     const feed = path === '/api/v1/recommendations/me' && request.method === 'GET';
     const favorite =
-      /^\/api\/v1\/recommendations\/favorites\/[a-f0-9-]{36}$/.test(path) &&
+      /^\/api\/v1\/recommendations\/favorites\/[0-9a-fA-F-]{36}$/.test(path) &&
       ['PUT', 'DELETE'].includes(request.method);
     if (
       (!metadata && !profile && !feed && !favorite) ||
@@ -55,7 +55,7 @@ export class RecommendationsProxy {
       response.setHeader('x-eventflow-actor', session.user.sub);
     } else
       await this.auth.store.rateLimit(
-        'recommendations:' + request.ip,
+        `recommendations:${request.ip ?? 'unknown'}`,
         PUBLIC_RECOMMENDATIONS_RATE_LIMIT,
       );
     try {
@@ -112,7 +112,7 @@ export class RecommendationsProxy {
       throw new ApiError(404, 'NOT_FOUND', 'Маршрут не найден.');
     const eventId = parseInput(z.uuid(), id);
     await this.auth.store.rateLimit(
-      'recommendations:' + request.ip,
+      `recommendations:${request.ip ?? 'unknown'}`,
       PUBLIC_RECOMMENDATIONS_RATE_LIMIT,
     );
     try {

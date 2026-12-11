@@ -5,29 +5,72 @@
 @import '@fontsource/ibm-plex-mono/600.css';
 
 :root {
+  color-scheme: light;
   --ef-display: 'Lora Variable', Georgia, 'Times New Roman', serif;
   --ef-font: 'Manrope Variable', 'Segoe UI', system-ui, sans-serif;
   --ef-mono: 'IBM Plex Mono', ui-monospace, 'Cascadia Mono', monospace;
+  --ef-void: #1a1917;
+  --ef-stage: #1a1917;
+  --ef-paper: #f7f5f0;
+  --ef-stone: #eeebe4;
+  --ef-surface: #ffffff;
+  --ef-raised: #ffffff;
+  --ef-glass: rgba(247, 245, 240, 0.84);
+  --ef-ink: #181715;
+  --ef-muted: #66615a;
+  --ef-brand: #c94d2f;
+  --ef-brand-strong: #af3f24;
+  --ef-brand-ink: #ffffff;
+  --ef-brand-soft: rgba(201, 77, 47, 0.1);
+  --ef-accent: #c94d2f;
+  --ef-coral: #c94d2f;
+  --ef-emerald: #1f7a4d;
+  --ef-amber: #c78b2a;
+  --ef-night: #1a1917;
+  --ef-border: rgba(24, 23, 21, 0.1);
+  --ef-border-strong: rgba(24, 23, 21, 0.18);
+  --ef-control-border: rgba(24, 23, 21, 0.14);
+  --ef-border-glow: rgba(201, 77, 47, 0.45);
+  --ef-focus: #c94d2f;
+  --ef-radius-xs: 8px;
+  --ef-radius-sm: 10px;
+  --ef-radius: 14px;
+  --ef-radius-lg: 20px;
+  --ef-shadow-sm: 0 1px 2px rgba(24, 23, 21, 0.04), 0 4px 12px rgba(24, 23, 21, 0.04);
+  --ef-shadow: 0 2px 6px rgba(24, 23, 21, 0.04), 0 14px 34px rgba(24, 23, 21, 0.07);
+  --ef-shadow-lg: 0 8px 24px rgba(24, 23, 21, 0.07), 0 28px 60px rgba(24, 23, 21, 0.11);
+  --ef-motion-quick: 160ms;
+  --ef-motion-base: 240ms;
+  --ef-motion-editorial: 420ms;
+  --ef-motion-image: 420ms;
+  --ef-motion-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --ef-dialog-offset: 8px;
   --site-font: var(--ef-font);
-  --site-ink: var(--ef-ink, #181715);
-  --site-muted: var(--ef-muted, #66615a);
-  --site-paper: var(--ef-paper, #f7f5f0);
-  --site-panel: var(--ef-stone, #eeebe4);
-  --site-line: var(--ef-border, rgba(24, 23, 21, 0.1));
-  --site-dark: var(--ef-stage, #1a1917);
+  --site-ink: var(--ef-ink);
+  --site-muted: var(--ef-muted);
+  --site-paper: var(--ef-paper);
+  --site-panel: var(--ef-stone);
+  --site-line: var(--ef-border);
+  --site-dark: var(--ef-stage);
   --site-dark-muted: #a6a096;
-  --site-accent: var(--ef-brand, #c94d2f);
-  --site-accent-hover: var(--ef-brand-strong, #af3f24);
-  --site-link: var(--ef-brand-strong, #af3f24);
-  --site-tint: var(--ef-brand-soft, rgba(201, 77, 47, 0.1));
-  --site-focus: var(--ef-focus, #c94d2f);
-  --site-radius: var(--ef-radius, 14px);
-  --site-shadow: var(
-    --ef-shadow,
-    0 2px 6px rgba(24, 23, 21, 0.04),
-    0 14px 34px rgba(24, 23, 21, 0.07)
-  );
-  --site-motion: var(--ef-motion-quick, 180ms) var(--ef-motion-ease, cubic-bezier(0.22, 1, 0.36, 1));
+  --site-accent: var(--ef-brand);
+  --site-accent-hover: var(--ef-brand-strong);
+  --site-link: var(--ef-brand-strong);
+  --site-tint: var(--ef-brand-soft);
+  --site-focus: var(--ef-focus);
+  --site-radius: var(--ef-radius);
+  --site-shadow: var(--ef-shadow);
+  --site-motion: var(--ef-motion-quick) var(--ef-motion-ease);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --ef-motion-quick: 0ms;
+    --ef-motion-base: 0ms;
+    --ef-motion-editorial: 0ms;
+    --ef-motion-image: 0ms;
+    --ef-dialog-offset: 0px;
+  }
 }
 
 .ef-brand-mark {

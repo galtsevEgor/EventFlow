@@ -2,7 +2,7 @@ export type OrderUpstream = 'BOOKING' | 'PAYMENTS' | 'TICKETS';
 
 type OrderRoute = { service: OrderUpstream; reserve?: true; png?: true };
 
-const id = '[a-f0-9-]{36}';
+const id = '[0-9a-fA-F-]{36}';
 const orders = '/api/v1/orders';
 const order = `${orders}/${id}`;
 const ticket = `${order}/tickets/${id}`;

@@ -1,6 +1,9 @@
 'use client';
-import { useState } from 'react';
+import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
+import { Suspense, useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { ApiRequestError, unwrap } from '@eventflow/api-client';
 import {
   recommendationProfileSchema,
@@ -8,14 +11,40 @@ import {
   recommendationPageSchema,
   type RecommendationProfile,
 } from '@eventflow/event-contracts';
-import { Alert, Button } from '@eventflow/ui';
-import { BookingProvider, useBuyer } from '../booking/client';
+import { Alert, Button, Loading } from '@eventflow/ui';
+import { QueryProvider, SignIn, useBuyer } from '../booking/client';
 import { RecommendationCards } from './cards';
+
+const SPRING_TACTILE = { type: 'spring' as const, stiffness: 420, damping: 32, mass: 0.55 };
+
+function parseBudgetMinor(raw: string): number | undefined {
+  const trimmed = raw.trim();
+  if (!trimmed) return undefined;
+  const parsed = Number(trimmed);
+  if (!Number.isFinite(parsed) || parsed < 0 || parsed > 1_000_000) return undefined;
+  return Math.round(parsed * 100);
+}
 
 function Interests({ profile }: { profile: RecommendationProfile }) {
   const { api, session } = useBuyer();
   const client = useQueryClient();
   const [draft, setDraft] = useState({ revision: profile.revision, interests: profile.interests });
+  const syncedRef = useRef({ revision: profile.revision, interests: profile.interests });
+
+  useEffect(() => {
+    const prevSynced = syncedRef.current;
+    if (prevSynced.revision === profile.revision) return;
+    const serverInterestsChanged =
+      prevSynced.interests.length !== profile.interests.length ||
+      prevSynced.interests.some((id, idx) => id !== profile.interests[idx]);
+    syncedRef.current = { revision: profile.revision, interests: profile.interests };
+    setDraft((prev) =>
+      serverInterestsChanged
+        ? { revision: profile.revision, interests: profile.interests }
+        : { ...prev, revision: profile.revision },
+    );
+  }, [profile.revision, profile.interests]);
+
   const options = useQuery({
     queryKey: ['recommendation-interests'],
     queryFn: async ({ signal }) =>
@@ -23,15 +52,18 @@ function Interests({ profile }: { profile: RecommendationProfile }) {
         unwrap(await api.client.GET('/api/v1/recommendations/interests', { signal })),
       ),
   });
+
   const save = useMutation({
     mutationFn: async () =>
       recommendationProfileSchema.parse(
         unwrap(await api.client.PUT('/api/v1/recommendations/profile', { body: draft })),
       ),
     onSuccess: (value) => {
+      syncedRef.current = { revision: value.revision, interests: value.interests };
       setDraft({ revision: value.revision, interests: value.interests });
+      client.setQueryData(['recommendation-profile', session.data?.user?.sub], value);
       void client.invalidateQueries({
-        queryKey: ['recommendation-profile', session.data?.user?.sub],
+        queryKey: ['personal-recommendations', session.data?.user?.sub],
       });
     },
     onError: () => {
@@ -40,18 +72,24 @@ function Interests({ profile }: { profile: RecommendationProfile }) {
       });
     },
   });
+
   return (
     <section className="preference-panel">
       <h2>Ваши интересы</h2>
       <p>Выберите до 8 тем. Подборка учитывает только этот выбор и избранное.</p>
-      {options.isPending && <p role="status">Загружаем темы…</p>}
+      {options.isPending && (
+        <div className="recommendations-loading" aria-busy="true">
+          <Loading />
+          <span className="sr-only">Загружаем темы…</span>
+        </div>
+      )}
       {options.isError && (
         <Alert>
           Не удалось загрузить темы.{' '}
           <Button onClick={() => void options.refetch()}>Повторить</Button>
         </Alert>
       )}
-      <fieldset disabled={save.isPending}>
+      <fieldset className="interest-fieldset" disabled={save.isPending}>
         <legend>Темы мероприятий</legend>
         <div className="interest-options">
           {options.data?.interests.map((item) => (
@@ -60,34 +98,42 @@ function Interests({ profile }: { profile: RecommendationProfile }) {
                 type="checkbox"
                 checked={draft.interests.includes(item.id)}
                 disabled={!draft.interests.includes(item.id) && draft.interests.length >= 8}
-                onChange={(e) =>
+                onChange={(e) => {
+                  save.reset();
                   setDraft({
                     ...draft,
                     interests: e.target.checked
                       ? [...draft.interests, item.id]
                       : draft.interests.filter((id) => id !== item.id),
-                  })
-                }
+                  });
+                }}
               />
               {item.title}
             </label>
           ))}
         </div>
       </fieldset>
-      <Button disabled={save.isPending || !options.data} onClick={() => save.mutate()}>
-        Сохранить интересы
-      </Button>
-      {save.isSuccess && <p role="status">Интересы сохранены.</p>}
+      <div className="interest-actions">
+        <Button disabled={save.isPending || !options.data} onClick={() => save.mutate()}>
+          {save.isPending ? 'Сохраняем…' : 'Сохранить интересы'}
+        </Button>
+        {save.isSuccess && (
+          <p className="muted" role="status">
+            Интересы сохранены.
+          </p>
+        )}
+      </div>
       {save.error && (
         <Alert>
           {save.error instanceof ApiRequestError
             ? save.error.message
-            : 'Не удалось сохранить интересы.'}
+            : 'Не удалось сохранить интересы.'}{' '}
           {save.error instanceof ApiRequestError &&
             save.error.problem.code === 'PROFILE_CHANGED' && (
               <Button
                 variant="secondary"
                 onClick={() => {
+                  syncedRef.current = { revision: profile.revision, interests: profile.interests };
                   setDraft({ revision: profile.revision, interests: profile.interests });
                   save.reset();
                 }}
@@ -103,17 +149,17 @@ function Interests({ profile }: { profile: RecommendationProfile }) {
 
 function PersonalFeed({ actor, profile }: { actor: string; profile: RecommendationProfile }) {
   const { api } = useBuyer();
-  const initial =
-    typeof window === 'undefined'
-      ? new URLSearchParams()
-      : new URLSearchParams(window.location.search);
+  const searchParams = useSearchParams();
   const [filters, setFilters] = useState(() => ({
-    city: initial.get('city') ?? '',
-    from: initial.get('from') ?? '',
-    to: initial.get('to') ?? '',
-    budget: initial.get('budget') ?? '',
+    city: searchParams.get('city') ?? '',
+    from: searchParams.get('from') ?? '',
+    to: searchParams.get('to') ?? '',
+    budget: searchParams.get('budget') ?? '',
   }));
   const [query, setQuery] = useState(filters);
+
+  const maxPriceMinor = parseBudgetMinor(query.budget);
+
   const feed = useQuery({
     queryKey: ['personal-recommendations', actor, profile.revision, query],
     queryFn: async ({ signal }) =>
@@ -127,68 +173,99 @@ function PersonalFeed({ actor, profile }: { actor: string; profile: Recommendati
                 ...(query.city ? { city: query.city } : {}),
                 ...(query.from ? { from: query.from } : {}),
                 ...(query.to ? { to: query.to } : {}),
-                ...(query.budget ? { maxPriceMinor: Math.round(Number(query.budget) * 100) } : {}),
+                ...(maxPriceMinor !== undefined ? { maxPriceMinor } : {}),
               },
             },
           }),
         ),
       ),
   });
+
+  const hasActiveFilters = Boolean(query.city || query.from || query.to || query.budget);
+
+  function syncUrl(next: typeof filters) {
+    const url = new URL(window.location.href);
+    for (const [key, value] of Object.entries(next)) {
+      if (value) url.searchParams.set(key, value);
+      else url.searchParams.delete(key);
+    }
+    window.history.replaceState(null, '', url);
+  }
+
   return (
-    <section className="recommendations-section">
+    <section className="recommendations-section recommendations-feed-section">
       <h2>Для вас</h2>
       <form
-        className="catalog-filters"
+        className="catalog-filters recommendations-filters"
         onSubmit={(e) => {
           e.preventDefault();
           setQuery(filters);
-          const url = new URL(window.location.href);
-          for (const [key, value] of Object.entries(filters)) {
-            if (value) url.searchParams.set(key, value);
-            else url.searchParams.delete(key);
-          }
-          window.history.replaceState(null, '', url);
+          syncUrl(filters);
         }}
       >
-        <label>
-          Город
-          <input
-            value={filters.city}
-            maxLength={100}
-            onChange={(e) => setFilters({ ...filters, city: e.target.value })}
-          />
-        </label>
-        <label>
-          С даты
-          <input
-            type="date"
-            value={filters.from}
-            onChange={(e) => setFilters({ ...filters, from: e.target.value })}
-          />
-        </label>
-        <label>
-          По дату
-          <input
-            type="date"
-            value={filters.to}
-            min={filters.from}
-            onChange={(e) => setFilters({ ...filters, to: e.target.value })}
-          />
-        </label>
-        <label>
-          Бюджет, EUR
-          <input
-            type="number"
-            min="0"
-            max="1000000"
-            step="0.01"
-            value={filters.budget}
-            onChange={(e) => setFilters({ ...filters, budget: e.target.value })}
-          />
-        </label>
-        <Button type="submit">Применить фильтры</Button>
+        <div className="recommendations-filter-grid">
+          <label>
+            Город
+            <input
+              value={filters.city}
+              maxLength={100}
+              placeholder="Любой город"
+              onChange={(e) => setFilters({ ...filters, city: e.target.value })}
+            />
+          </label>
+          <label>
+            С даты
+            <input
+              type="date"
+              value={filters.from}
+              onChange={(e) => setFilters({ ...filters, from: e.target.value })}
+            />
+          </label>
+          <label>
+            По дату
+            <input
+              type="date"
+              value={filters.to}
+              min={filters.from}
+              onChange={(e) => setFilters({ ...filters, to: e.target.value })}
+            />
+          </label>
+          <label>
+            Бюджет, €
+            <input
+              type="number"
+              min="0"
+              max="1000000"
+              step="0.01"
+              placeholder="Любой"
+              value={filters.budget}
+              onChange={(e) => setFilters({ ...filters, budget: e.target.value })}
+            />
+          </label>
+          <div className="recommendations-filter-actions">
+            <Button type="submit">Применить фильтры</Button>
+            {hasActiveFilters && (
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  const empty = { city: '', from: '', to: '', budget: '' };
+                  setFilters(empty);
+                  setQuery(empty);
+                  syncUrl(empty);
+                }}
+              >
+                Сбросить
+              </Button>
+            )}
+          </div>
+        </div>
       </form>
-      {feed.isPending && <p role="status">Подбираем мероприятия…</p>}
+      {feed.isPending && (
+        <div className="recommendations-loading" aria-busy="true">
+          <Loading />
+          <span className="sr-only">Подбираем мероприятия…</span>
+        </div>
+      )}
       {feed.isError && (
         <Alert>
           Подборка временно недоступна.{' '}
@@ -198,14 +275,17 @@ function PersonalFeed({ actor, profile }: { actor: string; profile: Recommendati
       {feed.data && (
         <>
           {feed.data.mode === 'upcoming' && (
-            <p>
+            <p className="muted recommendations-mode-note">
               {feed.data.degraded
                 ? 'Персональная подборка готовится. Пока показываем ближайшие мероприятия.'
                 : 'Выберите интересы или сохраните мероприятия, чтобы настроить подборку.'}
             </p>
           )}
-          {!feed.data.items.length && <p>По этим условиям пока нет мероприятий.</p>}
-          <RecommendationCards items={feed.data.items} />
+          {!feed.data.items.length ? (
+            <p className="empty">По этим условиям пока нет мероприятий.</p>
+          ) : (
+            <RecommendationCards items={feed.data.items} />
+          )}
         </>
       )}
     </section>
@@ -215,6 +295,8 @@ function PersonalFeed({ actor, profile }: { actor: string; profile: Recommendati
 function Profile({ actor }: { actor: string }) {
   const { api } = useBuyer();
   const client = useQueryClient();
+  const reduced = useReducedMotion();
+
   const profile = useQuery({
     queryKey: ['recommendation-profile', actor],
     queryFn: async ({ signal }) =>
@@ -222,6 +304,7 @@ function Profile({ actor }: { actor: string }) {
         unwrap(await api.client.GET('/api/v1/recommendations/profile', { signal })),
       ),
   });
+
   const remove = useMutation({
     mutationFn: async (id: string) =>
       recommendationProfileSchema.parse(
@@ -231,11 +314,19 @@ function Profile({ actor }: { actor: string }) {
           }),
         ),
       ),
-    onSuccess: () => {
-      void client.invalidateQueries({ queryKey: ['recommendation-profile', actor] });
+    onSuccess: (updated) => {
+      client.setQueryData(['recommendation-profile', actor], updated);
+      void client.invalidateQueries({ queryKey: ['personal-recommendations', actor] });
     },
   });
-  if (profile.isPending) return <p role="status">Загружаем настройки…</p>;
+
+  if (profile.isPending)
+    return (
+      <div className="recommendations-loading" aria-busy="true">
+        <Loading />
+        <span className="sr-only">Загружаем настройки…</span>
+      </div>
+    );
   if (profile.isError)
     return (
       <Alert>
@@ -243,43 +334,71 @@ function Profile({ actor }: { actor: string }) {
         <Button onClick={() => void profile.refetch()}>Повторить</Button>
       </Alert>
     );
+
   return (
     <>
       <Interests profile={profile.data} />
       <section className="preference-panel">
         <h2>Избранное</h2>
-        {!profile.data.favorites.length && <p>Сохраняйте мероприятия на их странице.</p>}
+        {!profile.data.favorites.length && (
+          <p className="muted">Сохраняйте мероприятия на их странице.</p>
+        )}
         <ul className="favorite-list">
-          {profile.data.favorites.map(({ eventId, event }) => (
-            <li key={eventId}>
-              <span>
-                {event ? (
-                  <a href={'/events/' + eventId}>{event.title}</a>
-                ) : (
-                  'Мероприятие больше недоступно'
-                )}
-              </span>
-              <Button
-                variant="secondary"
-                disabled={remove.isPending}
-                onClick={() => remove.mutate(eventId)}
-                aria-label={'Удалить из избранного: ' + (event?.title ?? 'недоступное мероприятие')}
+          <AnimatePresence mode="popLayout" initial={false}>
+            {profile.data.favorites.map(({ eventId, event }) => (
+              <motion.li
+                key={eventId}
+                layout="position"
+                initial={reduced ? false : { opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                {...(reduced ? {} : { exit: { opacity: 0, x: -16 } })}
+                transition={reduced ? { duration: 0.01 } : SPRING_TACTILE}
               >
-                Удалить
-              </Button>
-            </li>
-          ))}
+                <span>
+                  {event ? (
+                    <Link href={`/events/${eventId}`}>{event.title}</Link>
+                  ) : (
+                    'Мероприятие больше недоступно'
+                  )}
+                </span>
+                <Button
+                  variant="secondary"
+                  disabled={remove.isPending && remove.variables === eventId}
+                  onClick={() => remove.mutate(eventId)}
+                  aria-label={
+                    'Удалить из избранного: ' + (event?.title ?? 'недоступное мероприятие')
+                  }
+                >
+                  {remove.isPending && remove.variables === eventId ? 'Удаляем…' : 'Удалить'}
+                </Button>
+              </motion.li>
+            ))}
+          </AnimatePresence>
         </ul>
         {remove.error && <Alert>Не удалось удалить. Повторите запрос.</Alert>}
       </section>
-      <PersonalFeed actor={actor} profile={profile.data} />
+      <Suspense
+        fallback={
+          <div className="recommendations-loading" aria-busy="true">
+            <Loading />
+          </div>
+        }
+      >
+        <PersonalFeed actor={actor} profile={profile.data} />
+      </Suspense>
     </>
   );
 }
 
 function SessionGate() {
   const { session } = useBuyer();
-  if (session.isPending) return <p role="status">Проверяем аккаунт…</p>;
+  if (session.isPending)
+    return (
+      <div className="recommendations-loading" aria-busy="true">
+        <Loading />
+        <span className="sr-only">Проверяем аккаунт…</span>
+      </div>
+    );
   if (session.isError)
     return (
       <Alert>
@@ -288,21 +407,24 @@ function SessionGate() {
       </Alert>
     );
   if (!session.data.user)
-    return (
-      <p>
-        <a href="/api/v1/auth/login?returnTo=%2Frecommendations">
-          Войдите, чтобы настроить подборку
-        </a>
-      </p>
-    );
+    return <SignIn returnTo="/recommendations" label="Войдите, чтобы настроить подборку" />;
   if (!session.data.user.emailVerified)
     return <Alert>Подтвердите email для настройки подборки.</Alert>;
   return <Profile key={session.data.user.sub} actor={session.data.user.sub} />;
 }
+
 export function Preferences() {
   return (
-    <BookingProvider>
-      <SessionGate />
-    </BookingProvider>
+    <QueryProvider>
+      <Suspense
+        fallback={
+          <div className="recommendations-loading" aria-busy="true">
+            <Loading />
+          </div>
+        }
+      >
+        <SessionGate />
+      </Suspense>
+    </QueryProvider>
   );
 }

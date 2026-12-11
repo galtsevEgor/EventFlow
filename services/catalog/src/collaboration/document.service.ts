@@ -1,9 +1,29 @@
-import { randomUUID } from 'node:crypto';
+import { createHash } from 'node:crypto';
 import { ApiError, type UserIdentity } from '@eventflow/service-runtime';
-import { initialDocument, readDocument, type DraftSnapshot } from '@eventflow/collaboration';
+import { Y, readDocument, type DraftSnapshot } from '@eventflow/collaboration';
 import { Database } from '../database';
 import type { Prisma } from '../generated/client';
 import { lockOrganization, requireMembership } from '../organizations/access';
+
+function initialSnapshot(eventId: string, description: string) {
+  // A read-only preview and the first editable snapshot share the same initial Yjs state.
+  const seed = createHash('sha256')
+    .update(JSON.stringify([eventId, description]))
+    .digest();
+  seed[6] = (seed[6]! & 0x0f) | 0x80;
+  seed[8] = (seed[8]! & 0x3f) | 0x80;
+  const hex = seed.subarray(0, 16).toString('hex');
+  const epoch = `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+  const doc = new Y.Doc();
+  try {
+    doc.clientID = seed.readUInt32BE(16);
+    doc.getText('description').insert(0, description);
+    const { state } = readDocument(Y.encodeStateAsUpdate(doc));
+    return { epoch, state };
+  } finally {
+    doc.destroy();
+  }
+}
 
 export class DraftDocumentService {
   constructor(private readonly db: Database) {}
@@ -46,15 +66,19 @@ export class DraftDocumentService {
       const { event, canEdit } = await this.access(tx, actor, organizationId, eventId);
       if (update && !canEdit)
         throw new ApiError(403, 'FORBIDDEN', 'Доступен только просмотр черновика.');
-      const document =
-        event.document ??
-        (await tx.draftDocument.create({
-          data: {
-            eventId,
-            epoch: randomUUID(),
-            state: initialDocument(event.description).state,
-          },
-        }));
+      let document = event.document;
+      if (!document) {
+        const { epoch, state } = initialSnapshot(event.id, event.description);
+        if (!canEdit)
+          return {
+            epoch,
+            state: Buffer.from(state).toString('base64'),
+            version: 1,
+            canEdit,
+            description: event.description,
+          };
+        document = await tx.draftDocument.create({ data: { eventId, epoch, state } });
+      }
       if (update && update.epoch !== document.epoch)
         throw new ApiError(
           409,

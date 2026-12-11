@@ -3,13 +3,18 @@ import { useEffect } from 'react';
 import dynamic from 'next/dynamic';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiRequestError, unwrap, type createApiClient, type Schemas } from '@eventflow/api-client';
-import { Alert, Button } from '@eventflow/ui';
+import { Alert, Button, Loading } from '@eventflow/ui';
 import { FakePayment } from './fake-payment';
 import { paymentPolling } from './payment-polling';
 
 const StripePayment = dynamic(() => import('./stripe-payment'), {
   ssr: false,
-  loading: () => <p role="status">Загружаем защищённую форму…</p>,
+  loading: () => (
+    <div className="payment-loading" aria-busy="true">
+      <Loading />
+      <span className="sr-only">Загружаем защищённую форму…</span>
+    </div>
+  ),
 });
 
 type Payment = Schemas['PaymentStatus'];
@@ -91,8 +96,16 @@ export function PaymentPanel({
     void payment.refetch();
     void cache.invalidateQueries({ queryKey: ['order', id, buyer] });
   };
-  if (payment.isPending) return <p role="status">Проверяем оплату…</p>;
+
+  if (payment.isPending)
+    return (
+      <div className="payment-loading" aria-busy="true">
+        <Loading />
+        <span className="sr-only">Проверяем оплату…</span>
+      </div>
+    );
   if (!data && orderState !== 'HELD' && !payment.isError) return null;
+
   return (
     <section className="payment-panel" aria-label="Оплата заказа">
       <h2>Оплата</h2>

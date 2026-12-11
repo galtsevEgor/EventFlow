@@ -2,11 +2,12 @@
 import { useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { unwrap } from '@eventflow/api-client';
-import { Alert, Button } from '@eventflow/ui';
+import { Alert, Button, Select } from '@eventflow/ui';
 import { formatPrice } from '../format';
 import type { BuyerApi } from './payment-panel';
 
 type Outcome = 'success' | 'decline' | 'processing';
+
 export function FakePayment({
   id,
   api,
@@ -31,26 +32,24 @@ export function FakePayment({
     },
     onSettled: refresh,
   });
-  const awaiting =
-    confirm.isPending || (confirm.isSuccess && confirm.data !== 'decline') || confirm.isError;
+  const awaiting = confirm.isPending || (confirm.isSuccess && confirm.data !== 'decline');
+
   return (
     <div className="payment-form">
       <p className="payment-badge">Демо-режим · без списания денег</p>
-      <label>
-        Результат демо-платежа
-        <select
-          value={outcome}
-          disabled={awaiting}
-          onChange={(event) => {
-            setOutcome(event.target.value as Outcome);
-            confirm.reset();
-          }}
-        >
-          <option value="success">Успешная оплата</option>
-          <option value="decline">Отклонение платежа</option>
-          <option value="processing">Длительная обработка</option>
-        </select>
-      </label>
+      <Select
+        label="Результат демо-платежа"
+        value={outcome}
+        disabled={awaiting}
+        onChange={(event) => {
+          setOutcome(event.target.value as Outcome);
+          confirm.reset();
+        }}
+      >
+        <option value="success">Успешная оплата</option>
+        <option value="decline">Отклонение платежа</option>
+        <option value="processing">Длительная обработка</option>
+      </Select>
       <Button disabled={awaiting} onClick={() => confirm.mutate(outcome)}>
         {awaiting ? 'Ожидаем результат…' : `Оплатить ${formatPrice(amountMinor)} в демо`}
       </Button>

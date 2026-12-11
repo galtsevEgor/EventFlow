@@ -194,7 +194,7 @@ export class OpsController {
       signal: AbortSignal.timeout(3000),
     });
     if (!response.ok) {
-      await response.body?.cancel();
+      await response.body?.cancel().catch(() => {});
       if ([401, 403].includes(response.status))
         throw new ApiError(response.status, 'FORBIDDEN', 'Недостаточно полномочий оператора.');
       throw new Error('Source unavailable');
@@ -205,20 +205,24 @@ export class OpsController {
   async overview(@Req() request: Request, @Query() raw: unknown) {
     const { session } = await this.authorize(request);
     parseInput(opsQuerySchema, raw);
-    const sources = await Promise.all(
-      (['payments', 'catalog', 'tickets'] as const).map(async (service) => {
-        try {
-          return {
-            service,
-            available: true,
-            ...(await this.page(service, raw, session.accessToken)),
-          };
-        } catch (error) {
-          if (error instanceof ApiError) throw error;
-          return { service, available: false, items: [], nextCursor: null };
-        }
-      }),
+    const services = ['payments', 'catalog', 'tickets'] as const;
+    const results = await Promise.allSettled(
+      services.map((service) => this.page(service, raw, session.accessToken)),
     );
+    const authenticationFailures = results.filter(
+      (result) =>
+        result.status === 'rejected' &&
+        result.reason instanceof ApiError &&
+        result.reason.getStatus() === 401,
+    );
+    if (authenticationFailures.length === services.length)
+      throw new ApiError(401, 'UNAUTHENTICATED', 'Обновите операторскую сессию.');
+    const sources = services.map((service, index) => {
+      const result = results[index]!;
+      return result.status === 'fulfilled'
+        ? { service, available: true, ...result.value }
+        : { service, available: false, items: [], nextCursor: null };
+    });
     return { sources };
   }
   @Get('issues/:service')

@@ -8,6 +8,7 @@ import {
   openCredential,
   createVaultKey,
   provisionalEligibility,
+  checkCryptoCapability,
 } from '../src/gate/crypto';
 const context = {
   actorSubject: 'operator',
@@ -41,10 +42,19 @@ function bundle() {
   };
 }
 describe('offline snapshot trust and credential vault', () => {
-  it('verifies the original signed bytes and rejects tampering, wrong key and another account', async () => {
+  it('verifies the original signed bytes, normalizes uppercase UUIDs and rejects tampering, wrong key and another account', async () => {
     const data = bundle(),
       key = await importPublicKey(data.publicKey);
     expect(await verifyManifest(data.input, key.id, key.key, context)).toEqual(data.manifest);
+    expect(
+      await verifyManifest(data.input, key.id, key.key, {
+        ...context,
+        organizationId: context.organizationId.toUpperCase(),
+        eventId: context.eventId.toUpperCase(),
+        deviceId: context.deviceId.toUpperCase(),
+      }),
+    ).toEqual(data.manifest);
+    expect(await checkCryptoCapability()).toBeNull();
     await expect(
       verifyManifest(
         { ...data.input, payload: data.input.payload.replace('10:30', '11:30') },
