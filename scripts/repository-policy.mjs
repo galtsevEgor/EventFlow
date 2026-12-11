@@ -23,10 +23,11 @@ export function findPrivatePaths(paths) {
     .filter((path) => {
       const segments = path.replaceAll('\\', '/').toLowerCase().split('/');
       const name = segments.at(-1);
+      const isRootReadme = segments.length === 1 && name === 'readme.md';
       return (
         segments.some((segment) => privateDirectories.has(segment)) ||
         privateFiles.has(name) ||
-        /\.(md|mdx|pem|key|log)$/.test(name) ||
+        (!isRootReadme && /\.(md|mdx|pem|key|log)$/.test(name)) ||
         /^(agents|claude|gemini)\./.test(name) ||
         (name !== '.env.example' && /^\.env(?:\.|$)/.test(name))
       );

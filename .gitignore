@@ -1,5 +1,6 @@
 # Local planning and workspace files
 *.md
+!/README.md
 *.mdx
 /docs/
 /work/

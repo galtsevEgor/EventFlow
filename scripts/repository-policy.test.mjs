@@ -9,7 +9,7 @@ import { findPrivatePaths } from './repository-policy.mjs';
 
 test('rejects private files at any depth and with either separator', () => {
   const paths = [
-    'README.md',
+    'a/README.md',
     'a/DOCS/spec.json',
     'x\\.codex\\settings.json',
     'AGENTS.md',
@@ -35,6 +35,7 @@ test('permits source, tests, runtime contracts and safe configuration', () => {
       'infra/.env.example',
       'package.json',
       'pnpm-lock.yaml',
+      'README.md',
     ]),
     [],
   );
