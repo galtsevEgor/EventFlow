@@ -14,12 +14,14 @@ const outcomes = {
   unexpected: new Counter('unexpected_responses'),
 };
 const successfulLatency = new Trend('successful_latency', true);
+// API reads and SSR can share one loopback identity at the BFF (120 reads/min).
+// Keep the normal 10s window below that quota, then probe the limit separately.
 export const options = {
   scenarios: {
     api: {
       executor: 'constant-arrival-rate',
       exec: 'api',
-      rate: smoke ? 20 : 150,
+      rate: smoke ? 8 : 150,
       timeUnit: '1s',
       duration: smoke ? '10s' : '20s',
       preAllocatedVUs: 96,
@@ -28,7 +30,7 @@ export const options = {
     ssr: {
       executor: 'constant-arrival-rate',
       exec: 'ssr',
-      rate: smoke ? 5 : 30,
+      rate: smoke ? 2 : 30,
       timeUnit: '1s',
       duration: smoke ? '10s' : '20s',
       preAllocatedVUs: 48,
