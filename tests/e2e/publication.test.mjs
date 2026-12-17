@@ -92,11 +92,14 @@ test(
       await expect(page.getByRole('heading', { name: draft.title })).toHaveCount(0);
       await page.getByRole('button', { name: /Команда публикации/ }).click();
       await expect(page.getByRole('heading', { name: 'Другое мероприятие' })).toHaveCount(0);
-      await page.getByRole('button', { name: 'Опубликовать', exact: true }).click();
-      await expect(page.getByText('Готовится к публикации', { exact: true })).toBeVisible();
-      await expect(page.getByRole('button', { name: 'Настроить продажи' })).toBeDisabled();
+      const draftCard = page
+        .getByRole('article')
+        .filter({ has: page.getByRole('heading', { name: draft.title, exact: true }) });
+      await draftCard.getByRole('button', { name: 'Опубликовать', exact: true }).click();
+      await expect(draftCard.getByText('Готовится к публикации', { exact: true })).toBeVisible();
+      await expect(draftCard.getByRole('button', { name: 'Настроить продажи' })).toBeDisabled();
       await page.reload();
-      await expect(page.getByText('Готовится к публикации', { exact: true })).toBeVisible();
+      await expect(draftCard.getByText('Готовится к публикации', { exact: true })).toBeVisible();
       assert.equal(
         (await page.request.get(`${stack.origin}/api/v1/covers/${asset}`)).status(),
         404,
@@ -107,29 +110,33 @@ test(
       const booking = await stack.startBooking();
       await expect(publishedOption).toHaveCount(1, { timeout: 15000 });
       await page.getByRole('button', { name: 'Мероприятия', exact: true }).click();
-      await expect(page.getByText('Опубликовано', { exact: true })).toBeVisible({ timeout: 15000 });
+      await expect(draftCard.getByText('Опубликовано', { exact: true })).toBeVisible({
+        timeout: 15000,
+      });
       assert.equal(
         (await page.request.get(`${stack.origin}/api/v1/covers/${asset}`)).status(),
         200,
       );
       const worker = booking.app.get(MessageWorker);
       await worker.stop();
-      await page.getByRole('button', { name: 'Приостановить продажи' }).click();
-      await expect(page.getByText('Ожидаем подтверждение паузы…')).toBeVisible();
+      await draftCard.getByRole('button', { name: 'Приостановить продажи' }).click();
+      await expect(draftCard.getByText('Ожидаем подтверждение паузы…')).toBeVisible();
       await expect(
-        page.getByText('Продажи разрешены по расписанию', { exact: true }),
+        draftCard.getByText('Продажи разрешены по расписанию', { exact: true }),
       ).toBeVisible();
       await page.reload();
-      await expect(page.getByText('Ожидаем подтверждение паузы…')).toBeVisible();
+      await expect(draftCard.getByText('Ожидаем подтверждение паузы…')).toBeVisible();
       worker.start();
-      await expect(page.getByText('Продажи на паузе', { exact: true })).toBeVisible({
+      await expect(draftCard.getByText('Продажи на паузе', { exact: true })).toBeVisible({
         timeout: 15000,
       });
-      await page.getByRole('button', { name: 'Возобновить продажи' }).click();
-      await expect(page.getByText('Продажи разрешены по расписанию', { exact: true })).toBeVisible({
+      await draftCard.getByRole('button', { name: 'Возобновить продажи' }).click();
+      await expect(
+        draftCard.getByText('Продажи разрешены по расписанию', { exact: true }),
+      ).toBeVisible({
         timeout: 15000,
       });
-      await expect(page.getByText('Ожидаем подтверждение возобновления…')).toHaveCount(0);
+      await expect(draftCard.getByText('Ожидаем подтверждение возобновления…')).toHaveCount(0);
       const recovery = await (
         await page.request.post(`${stack.origin}/api/v1/organizations/${org.id}/events`, {
           headers,

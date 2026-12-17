@@ -21,7 +21,9 @@ test(
         observer = await browser.newPage();
       const errors = [];
       for (const page of [buyer, organizer, orderPage, observer])
-        page.on('pageerror', (error) => errors.push(error.message));
+        page.on('pageerror', (error) =>
+          errors.push({ path: new URL(page.url()).pathname, message: error.message }),
+        );
       const headers = await loginBuyer(buyer, stack.origin);
       const saleId = await publishForBooking(buyer, stack.origin, headers, {
         title: 'Live concert',
@@ -36,6 +38,7 @@ test(
       for (const page of [buyer, observer]) {
         await page.goto(`${stack.origin}/events/${saleId}`);
         await expect(page.locator('[data-live="true"]')).toBeVisible({ timeout: 15000 });
+        await expect(page.getByRole('button', { name: 'В избранное', exact: true })).toBeVisible();
       }
       const seat = observer.getByRole('button', { name: /^Ряд 1, место 1,/ });
       await expect(seat).toBeEnabled();
@@ -149,12 +152,18 @@ test(
       await observer.goto(`${stack.origin}/events/${saleId}`);
       await expect(observer.locator('[data-live="true"]')).toBeVisible({ timeout: 15000 });
       const path = `**/api/v1/sales/${saleId}/updates`;
-      await observer.route(path, (route) => route.abort('failed'));
+      // A failed stream alone is ambiguous. A 503 probe signals a retryable outage.
+      let probes = 0;
+      await observer.route(path, (route) => {
+        if (route.request().method() === 'HEAD') probes++;
+        return route.fulfill({ status: 503 });
+      });
       await observer.reload();
       await observer.bringToFront();
       const seat = observer.getByRole('button', { name: /^Ряд 1, место 1,/ });
       await expect(seat).toBeEnabled();
       await expect(observer.locator('[data-live="false"]')).toBeVisible();
+      await expect.poll(() => probes).toBeGreaterThan(0);
       const reserved = await owner.request.post(stack.origin + '/api/v1/orders', {
         headers: { ...headers, 'idempotency-key': randomUUID() },
         data: { saleId, seatIds: ['r1-s1'] },

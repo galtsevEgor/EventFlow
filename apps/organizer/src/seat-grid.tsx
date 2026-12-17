@@ -7,6 +7,22 @@ import { VenueEditor } from './venue/editor';
 type Layout = Schemas['EventConfiguration']['layout'];
 type Category = { id: string; name: string; price: string };
 
+function isValidGridDimensions(rows: number, columns: number): boolean {
+  return (
+    Number.isInteger(rows) &&
+    Number.isInteger(columns) &&
+    rows > 0 &&
+    columns > 0 &&
+    rows <= 50 &&
+    columns <= 50 &&
+    rows * columns <= 1000
+  );
+}
+
+function parseDimension(raw: string): number {
+  return raw.trim() === '' ? Number.NaN : Number(raw);
+}
+
 export function SeatGrid({
   layout,
   categories,
@@ -43,14 +59,12 @@ export function SeatGrid({
     [categories],
   );
 
-  const validSize =
-    Number.isInteger(layout.rows) &&
-    Number.isInteger(layout.columns) &&
-    layout.rows > 0 &&
-    layout.columns > 0 &&
-    layout.rows <= 50 &&
-    layout.columns <= 50 &&
-    layout.rows * layout.columns <= 1000;
+  const validLayoutSize = isValidGridDimensions(layout.rows, layout.columns);
+  const validInputSize = isValidGridDimensions(
+    parseDimension(rowsInput),
+    parseDimension(columnsInput),
+  );
+  const validSize = validLayoutSize && (Boolean(layout.map) || validInputSize);
 
   function resize(rows: number, columns: number) {
     if (!Number.isInteger(rows) || !Number.isInteger(columns) || rows < 1 || columns < 1) {
@@ -176,12 +190,6 @@ export function SeatGrid({
               disabled={Boolean(layout.map)}
               value={rowsInput}
               onChange={(event) => handleDimensionChange('rows', event.target.value)}
-              onBlur={() => {
-                const parsed = Number(rowsInput);
-                if (!rowsInput.trim() || !Number.isInteger(parsed) || parsed < 1) {
-                  setRowsInput(String(layout.rows));
-                }
-              }}
             />
             <Field
               label="Мест в ряду"
@@ -192,12 +200,6 @@ export function SeatGrid({
               disabled={Boolean(layout.map)}
               value={columnsInput}
               onChange={(event) => handleDimensionChange('columns', event.target.value)}
-              onBlur={() => {
-                const parsed = Number(columnsInput);
-                if (!columnsInput.trim() || !Number.isInteger(parsed) || parsed < 1) {
-                  setColumnsInput(String(layout.columns));
-                }
-              }}
             />
             <Select
               label="Категория по умолчанию"

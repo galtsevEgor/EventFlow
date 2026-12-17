@@ -14,13 +14,40 @@ import { AUTH_SESSION_POLL_INTERVAL_MS } from '@eventflow/api-client';
 import { Brand } from './brand';
 
 const OperatorPage = lazy(() => import('./ops/page'));
+const PENDING_INVITE_KEY = 'eventflow:pending-invite';
+
+function readPendingInvite(): string | null {
+  try {
+    return sessionStorage.getItem(PENDING_INVITE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function savePendingInvite(token: string): void {
+  try {
+    sessionStorage.setItem(PENDING_INVITE_KEY, token);
+  } catch {
+    // Ignore storage restrictions.
+  }
+}
+
+function clearPendingInvite(): void {
+  try {
+    sessionStorage.removeItem(PENDING_INVITE_KEY);
+  } catch {
+    // Ignore storage restrictions.
+  }
+}
 
 function readInviteToken(): string | null {
   if (location.hash.length > 1) {
     const fromHash = new URLSearchParams(location.hash.slice(1)).get('invite');
     if (fromHash) return fromHash;
   }
-  return new URLSearchParams(location.search).get('invite');
+  const fromSearch = new URLSearchParams(location.search).get('invite');
+  if (fromSearch) return fromSearch;
+  return readPendingInvite();
 }
 
 function urlHasInviteParam(): boolean {
@@ -82,6 +109,7 @@ export function App() {
         await api.client.POST('/api/v1/invitations/accept', { body: { token: invite ?? '' } }),
       ),
     onSuccess: async (result) => {
+      clearPendingInvite();
       setInvite(null);
       select(result.organizationId);
       await Promise.all([
@@ -98,6 +126,7 @@ export function App() {
       queryClient.clear();
       clearOperatorRequests();
       clearDraftCopies();
+      clearPendingInvite();
       await import('./gate/database').then((m) => m.gateDatabase.identity(null)).catch(() => {});
       api.setCsrfToken('');
       location.assign(safeLogoutUrl(result.logoutUrl));
@@ -108,14 +137,20 @@ export function App() {
   const operator = useOperatorAccess(user?.sub, isOperatorPage);
 
   useEffect(() => {
-    if (!user && invite && new URLSearchParams(location.search).has('invite')) {
-      history.replaceState(null, '', `${cleanInviteUrl()}#invite=${encodeURIComponent(invite)}`);
+    if (session.isPending) return;
+    if (!isOperatorPage && !user && invite) {
+      if (new URLSearchParams(location.search).has('invite')) {
+        history.replaceState(null, '', `${cleanInviteUrl()}#invite=${encodeURIComponent(invite)}`);
+      }
       return;
     }
-    if (user && urlHasInviteParam()) {
-      history.replaceState(null, '', cleanInviteUrl());
+    if (user) {
+      clearPendingInvite();
+      if (urlHasInviteParam()) {
+        history.replaceState(null, '', cleanInviteUrl());
+      }
     }
-  }, [user, invite]);
+  }, [isOperatorPage, session.isPending, user, invite]);
 
   useEffect(() => {
     if (!isOperatorPage) return;
@@ -145,11 +180,7 @@ export function App() {
     : null;
 
   const returnToBase = cleanInviteUrl();
-  const loginReturnTo =
-    invite && !isOperatorPage
-      ? `${returnToBase}#invite=${encodeURIComponent(invite)}`
-      : returnToBase;
-  const loginHref = `/api/v1/auth/login?returnTo=${encodeURIComponent(loginReturnTo)}`;
+  const loginHref = `/api/v1/auth/login?returnTo=${encodeURIComponent(returnToBase)}`;
 
   const showOpsReauthBanner =
     isOperatorPage && Boolean(activeOperator) && (operator.isError || !user);
@@ -279,7 +310,14 @@ export function App() {
           <section className="welcome">
             <h1>Кабинет организатора</h1>
             <p>Организации, участники и мероприятия — в одном кабинете.</p>
-            <a className="ef-button login-link" href={loginHref}>
+            <a
+              className="ef-button login-link"
+              href={loginHref}
+              onClick={() => {
+                // The login redirect drops URL fragments. Keep the invite in this tab only.
+                if (invite) savePendingInvite(invite);
+              }}
+            >
               Войти
             </a>
           </section>

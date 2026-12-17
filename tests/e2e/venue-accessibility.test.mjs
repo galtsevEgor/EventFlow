@@ -73,7 +73,8 @@ test(
       await expect(
         page.getByRole('status').filter({ hasText: 'Графический план недоступен' }),
       ).toBeVisible();
-      await expect(page.locator('canvas')).toHaveCount(0);
+      await expect(page.locator('canvas')).toBeHidden();
+      await expect(page.getByRole('button', { name: 'План зала', exact: true })).toBeDisabled();
       const seats = page.getByRole('button', { name: /^Ряд \d+, место \d+ ·/ });
       await expect(seats).toHaveCount(50);
       for (let n = 1; n <= 6; n++)

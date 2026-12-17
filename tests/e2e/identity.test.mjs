@@ -44,13 +44,22 @@ test(
         page.setDefaultTimeout(15_000);
         page.on('pageerror', (error) => errors.push(error.message));
         const user = users.find((item) => item.username === alias);
+        const expected = new URL(returnTo, stack.origin);
         await page.goto(stack.origin + returnTo);
         await page.getByRole('link', { name: 'Войти', exact: true }).click();
         await page.locator('input[name="username"]').fill(user.email);
         await page.locator('input[name="password"]').fill(user.password);
         await page.locator('#kc-login').click();
-        await page.waitForURL(stack.origin + returnTo);
-        await expect(page.getByText(user.email, { exact: true }).first()).toBeVisible();
+        await page.waitForURL(
+          (url) => url.origin === stack.origin && url.pathname === expected.pathname,
+        );
+        const logout = page.getByRole('button', { name: 'Выйти', exact: true });
+        await expect(logout).toBeVisible();
+        if (expected.pathname.startsWith('/organizer')) {
+          await expect(page.getByText(user.email, { exact: true }).first()).toBeVisible();
+        } else {
+          await expect(logout).toHaveAttribute('title', user.email);
+        }
         return page;
       }
       const owner = await pageFor('owner');
@@ -115,7 +124,14 @@ test(
         await owner.getByRole('button', { name: 'Создать приглашение' }).click();
         await expect(owner.getByLabel('Ссылка приглашения')).not.toHaveValue(previous);
         const link = await owner.getByLabel('Ссылка приглашения').inputValue();
-        const member = await pageFor(alias, new URL(link).pathname + new URL(link).search);
+        const inviteUrl = new URL(link);
+        assert.ok(new URLSearchParams(inviteUrl.hash.slice(1)).get('invite'));
+        const member = await pageFor(alias, inviteUrl.pathname + inviteUrl.search + inviteUrl.hash);
+        await expect(member.getByRole('button', { name: 'Принять приглашение' })).toBeVisible();
+        await expect
+          .poll(() => member.evaluate(() => sessionStorage.getItem('eventflow:pending-invite')))
+          .toBeNull();
+        assert.equal(new URL(member.url()).hash, '');
         await member.getByRole('button', { name: 'Принять приглашение' }).click();
         await expect(
           member.getByRole('heading', { name: 'Вечерняя сцена', exact: true }),

@@ -88,11 +88,23 @@ test(
           page.getByRole('button', { name: 'Сохранить настройки', exact: true }),
         ).toBeDisabled();
         const point = await mappedSeatPoint(page, submitted.configuration.layout.map, 'r1-s1');
-        const before = await editor.locator('canvas').screenshot();
+        let before = await editor.locator('canvas').screenshot();
+        await expect
+          .poll(async () => {
+            const next = await editor.locator('canvas').screenshot();
+            const settled = before.equals(next);
+            before = next;
+            return settled;
+          })
+          .toBeTruthy();
         await page.mouse.move(point.x, point.y);
         await page.mouse.down();
         await page.mouse.move(point.x, point.y - 20 * point.scale, { steps: 5 });
         await page.mouse.up();
+        await page.evaluate(
+          () =>
+            new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+        );
         assert.ok(
           before.equals(await editor.locator('canvas').screenshot()),
           'Saving must freeze canvas geometry',

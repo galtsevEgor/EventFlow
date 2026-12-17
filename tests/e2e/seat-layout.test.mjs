@@ -51,22 +51,31 @@ test(
       ]) {
         await page.setViewportSize(viewport);
         initialRender = Promise.withResolvers();
+        const account = page.getByRole('navigation', { name: 'Аккаунт' });
         const title = page.getByRole('heading', { level: 1 });
         const cover = page.getByRole('img', { name: /^Афиша:/ });
         const top = () => title.evaluate((heading) => heading.getBoundingClientRect().top);
         const height = () => cover.evaluate((image) => image.getBoundingClientRect().height);
+        const templateSettled = () =>
+          title.evaluate((heading) => {
+            const wrapper = heading.closest('.storefront-template');
+            const transform = wrapper ? getComputedStyle(wrapper).transform : 'none';
+            return transform === 'none' || transform === 'matrix(1, 0, 0, 1, 0, 0)';
+          });
         let initialTop;
         let initialHeight;
         try {
           await page.goto(`${stack.origin}/events/${id}`, { waitUntil: 'domcontentloaded' });
+          await expect(account.getByRole('status')).toHaveText('Загрузка…');
+          await Promise.all([delay(650), expect.poll(templateSettled).toBe(true)]);
           [initialTop, initialHeight] = await Promise.all([top(), height()]);
-          await delay(650);
         } finally {
           initialRender.resolve();
         }
         const seats = page.getByRole('region', { name: /Схема мест/ }).getByRole('button');
         await expect(seats).toHaveCount(1000);
         await expect(seats.first()).toBeEnabled();
+        await expect(account.getByRole('button', { name: 'Выйти' })).toBeVisible();
         await expect.poll(() => cover.evaluate((image) => image.naturalWidth)).toBeGreaterThan(0);
         assert.equal(await top(), initialTop, 'The account bar moved the event heading');
         assert.equal(await height(), initialHeight, 'The cover resized after the image loaded');

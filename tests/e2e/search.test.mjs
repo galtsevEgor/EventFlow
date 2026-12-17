@@ -63,11 +63,32 @@ test(
         });
       const html = await (await page.request.get(url)).text();
       assert.match(html, /Джаз/);
+      assert.match(html, /2 события/);
       assert.ok(!html.includes(privateTitle));
       await page.goto(url);
-      await expect(page.getByText('Найдено: 2', { exact: true })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Поиск событий', level: 1 })).toBeVisible();
+      await expect(
+        page
+          .getByRole('region', { name: 'Результаты поиска' })
+          .getByText('2 события', { exact: true }),
+      ).toBeVisible();
+      await expect(
+        page
+          .getByRole('navigation', { name: 'Быстрый выбор города' })
+          .getByRole('link', { name: /^Кишинёв/ }),
+      ).toHaveAttribute('aria-current', 'true');
+      const filterTrigger = page.getByRole('button', { name: /^Фильтры\s*3$/ });
+      await expect(filterTrigger).toHaveAttribute('aria-expanded', 'false');
+      await filterTrigger.click();
+      await expect(filterTrigger).toHaveAttribute('aria-expanded', 'true');
+      await expect(page.getByLabel('Город', { exact: true })).toHaveValue('Кишинёв');
       await expect(page.getByLabel('Цена от, €')).toHaveValue('20');
+      await expect(page.getByLabel('Цена до, €')).toHaveValue('30');
       await expect(page.getByLabel('Сортировка')).toHaveValue('price_asc');
+      await page.keyboard.press('Escape');
+      await expect(filterTrigger).toHaveAttribute('aria-expanded', 'false');
+      await expect(filterTrigger).toBeFocused();
+      await expect(page.getByLabel('Цена от, €')).toHaveCount(0);
       await expect(page.getByRole('combobox', { name: 'Название или описание' })).toHaveAttribute(
         'aria-expanded',
         'false',
@@ -97,9 +118,26 @@ test(
         await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
         true,
       );
+      const mobileFilters = page.getByRole('button', { name: /^Фильтры\s*3$/ });
+      await expect(mobileFilters).toBeVisible();
+      await mobileFilters.click();
+      await expect(mobileFilters).toHaveAttribute('aria-expanded', 'true');
+      await expect(page.getByLabel('Цена от, €')).toHaveValue('20');
+      await expect(page.getByLabel('Сортировка')).toHaveValue('price_asc');
+      assert.equal(
+        await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+        true,
+      );
+      await page.keyboard.press('Escape');
+      await expect(mobileFilters).toHaveAttribute('aria-expanded', 'false');
+      await expect(page.getByLabel('Цена от, €')).toHaveCount(0);
       mkdirSync('work/e17/screenshots', { recursive: true });
       await page.screenshot({ path: 'work/e17/screenshots/search-mobile.png', fullPage: true });
       await page.setViewportSize({ width: 1440, height: 1000 });
+      assert.equal(
+        await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+        true,
+      );
       await page.screenshot({ path: 'work/e17/screenshots/search-desktop.png', fullPage: true });
     } finally {
       await page.close();
@@ -184,8 +222,20 @@ test(
           }),
       );
       await expect(page.getByRole('status').filter({ hasText: 'упрощённый поиск' })).toBeVisible();
+      await expect(
+        page
+          .getByRole('region', { name: 'Результаты поиска' })
+          .getByText('2 события', { exact: true }),
+      ).toBeVisible();
       await expect(page.locator('.public-event-card')).toHaveCount(2);
+      const fallbackFilters = page.getByRole('button', { name: /^Фильтры\s*3$/ });
+      await expect(fallbackFilters).toHaveAttribute('aria-expanded', 'false');
+      await fallbackFilters.click();
+      await expect(fallbackFilters).toHaveAttribute('aria-expanded', 'true');
+      await expect(page.getByLabel('Город', { exact: true })).toHaveValue('Кишинёв');
+      await expect(page.getByLabel('Цена от, €')).toHaveValue('20');
       await expect(page.getByLabel('Цена до, €')).toHaveValue('30');
+      await expect(page.getByLabel('Сортировка')).toHaveValue('price_desc');
       await page.goto(stack.origin + '/?minPrice=1.234');
       await expect(page.locator('main').getByRole('alert')).toContainText('с точностью до цента');
     } finally {

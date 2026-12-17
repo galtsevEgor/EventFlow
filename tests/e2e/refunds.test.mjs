@@ -82,7 +82,8 @@ test(
       await dialog.getByRole('button', { name: /^Вернуть 50/ }).click();
       await expect(
         dialog.getByText(
-          'Ответ мог потеряться. Обновите список или повторите запрос с той же причиной.',
+          'Ответ мог потеряться. Обновите список или повторите запрос — при изменении причины будет использован новый ключ операции.',
+          { exact: true },
         ),
       ).toBeVisible();
       await organizer.keyboard.press('Escape');

@@ -118,13 +118,25 @@ test(
         )
         .toBe(3);
       await visitor.goto(stack.origin + '/');
-      const headline = visitor.getByRole('heading', { name: 'Афиша мероприятий', level: 1 });
-      await expect(headline).toBeVisible();
+      await expect(
+        visitor.getByRole('heading', {
+          name: 'EventFlow — концерты, кино и камерная сцена',
+          level: 1,
+        }),
+      ).toBeAttached();
+      const resultsHeading = visitor.getByRole('heading', {
+        name: 'Ближайшие мероприятия',
+        level: 2,
+      });
+      await expect(resultsHeading).toBeVisible();
+      await expect(
+        visitor.locator('#catalog').getByText('3 события', { exact: true }),
+      ).toBeVisible();
       await visitor.evaluate(() => document.fonts.ready);
       assert.equal(
-        await headline.evaluate((heading) => {
+        await resultsHeading.evaluate((heading) => {
           const text = heading.firstChild;
-          const word = 'мероприятий';
+          const word = 'мероприятия';
           const start = text.textContent.indexOf(word);
           const range = document.createRange();
           range.setStart(text, start);
@@ -132,21 +144,35 @@ test(
           return range.getClientRects().length;
         }),
         1,
-        'The catalog headline fits without splitting a word',
+        'The catalog heading fits without splitting a word',
       );
       await expect(
         visitor.locator('#catalog').getByRole('link', { name: /Концерт в саду/ }),
       ).toBeVisible();
       await expect(visitor.getByRole('link', { name: 'Войти', exact: true })).toBeVisible();
       const featured = visitor.getByRole('region', { name: 'Ближайшие события' });
+      const featuredCounter = featured.locator('.featured-counter');
       const featuredNext = featured.getByRole('button', { name: 'Следующее событие' });
       const featuredPrevious = featured.getByRole('button', { name: 'Предыдущее событие' });
-      await expect(featuredPrevious).toBeDisabled();
+      const featuredRail = featured.getByRole('group', { name: 'Выбор главного события' });
+      await expect(featured).toHaveAttribute('aria-roledescription', 'carousel');
+      await expect(featuredPrevious).toBeEnabled();
       await featuredNext.focus();
+      await expect(featuredCounter).toHaveAttribute('aria-live', 'polite');
+      await expect(featuredCounter).toContainText('1 из 3');
+      await expect(featuredRail.getByRole('button').nth(0)).toHaveAttribute('aria-pressed', 'true');
       await visitor.keyboard.press('Enter');
-      await expect(featured.getByText('2 из 3', { exact: true })).toBeVisible();
+      await expect(featuredCounter).toContainText('2 из 3');
+      await expect(featuredRail.getByRole('button').nth(1)).toHaveAttribute('aria-pressed', 'true');
       await featuredPrevious.click();
-      await expect(featured.getByText('1 из 3', { exact: true })).toBeVisible();
+      await expect(featuredCounter).toContainText('1 из 3');
+      await featuredPrevious.click();
+      await expect(featuredCounter).toContainText('3 из 3');
+      await expect(featuredRail.getByRole('button').nth(2)).toHaveAttribute('aria-pressed', 'true');
+      await featuredNext.click();
+      await expect(featuredCounter).toContainText('1 из 3');
+      await expect(featuredRail.getByRole('button').nth(0)).toHaveAttribute('aria-pressed', 'true');
+      await expect(featured.getByRole('heading', { level: 2 })).toBeVisible();
       const html = await (await visitor.request.get(stack.origin + '/')).text();
       assert.match(html, /Концерт в саду/);
       assert.doesNotMatch(html, /owner@eventflow.test/);
@@ -181,21 +207,45 @@ test(
         .getByRole('navigation', { name: 'Ближайшие даты' })
         .getByRole('link', { name: '1 июня' })
         .click();
-      await expect(visitor.getByRole('heading', { name: 'Поиск событий' })).toBeVisible();
+      await expect(visitor.getByRole('heading', { name: 'Поиск событий', level: 1 })).toBeVisible();
+      await expect(visitor).toHaveURL(/from=2035-06-01/);
       assert.equal(new URL(visitor.url()).searchParams.get('from'), '2035-06-01');
       assert.equal(new URL(visitor.url()).searchParams.get('to'), '2035-06-01');
       await visitor.goto(stack.origin + '/');
       await visitor.getByLabel('Название', { exact: true }).fill('концерт');
-      await visitor.locator('.catalog-filter-drawer summary').click();
+      const filterTrigger = visitor.getByRole('button', { name: /^Фильтры/ });
+      await expect(filterTrigger).toHaveAttribute('aria-expanded', 'false');
+      await filterTrigger.click();
+      await expect(filterTrigger).toHaveAttribute('aria-expanded', 'true');
       await visitor.getByLabel('Город', { exact: true }).fill('Кишинёв');
       await visitor.getByLabel('С даты').fill('2035-06-01');
       await visitor.getByLabel('По дату').fill('2035-06-01');
-      await visitor.getByRole('button', { name: 'Найти события' }).click();
+      await visitor.getByRole('button', { name: 'Применить фильтры', exact: true }).click();
+      await expect(visitor.getByRole('heading', { name: 'Поиск событий', level: 1 })).toBeVisible();
+      await expect(visitor).toHaveURL(/city=/);
       await expect(visitor.locator('.public-event-card')).toHaveCount(1);
       await expect(featured).toHaveCount(0);
+      await expect(
+        visitor.locator('#catalog').getByText('1 событие', { exact: true }),
+      ).toBeVisible();
       assert.equal(new URL(visitor.url()).searchParams.get('city'), 'Кишинёв');
       await visitor.reload();
+      await expect(visitor.getByLabel('Название', { exact: true })).toHaveValue('концерт');
+      await expect(
+        visitor
+          .getByRole('navigation', { name: 'Быстрый выбор города' })
+          .getByRole('link', { name: /^Кишинёв/ }),
+      ).toHaveAttribute('aria-current', 'true');
+      const appliedFilters = visitor.getByRole('button', { name: /^Фильтры\s*2$/ });
+      await expect(appliedFilters).toHaveAttribute('aria-expanded', 'false');
+      await appliedFilters.click();
+      await expect(appliedFilters).toHaveAttribute('aria-expanded', 'true');
       await expect(visitor.getByLabel('Город', { exact: true })).toHaveValue('Кишинёв');
+      await expect(visitor.getByLabel('С даты')).toHaveValue('2035-06-01');
+      await expect(visitor.getByLabel('По дату')).toHaveValue('2035-06-01');
+      await visitor.keyboard.press('Escape');
+      await expect(appliedFilters).toHaveAttribute('aria-expanded', 'false');
+      await expect(appliedFilters).toBeFocused();
       await visitor.goto(stack.origin + '/?city=' + encodeURIComponent('Кишинёв') + '&pageSize=1');
       const first = await visitor.locator('.event-link').getAttribute('href');
       await visitor.getByRole('link', { name: 'Следующая →' }).click();
@@ -242,6 +292,15 @@ test(
       await visitor.screenshot({ path: 'work/e2/event-mobile.png', fullPage: true });
       await visitor.goto(stack.origin + '/');
       assert.ok(await visitor.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      const mobileFilters = visitor.getByRole('button', { name: 'Фильтры', exact: true });
+      await expect(mobileFilters).toBeVisible();
+      await mobileFilters.click();
+      await expect(mobileFilters).toHaveAttribute('aria-expanded', 'true');
+      await expect(visitor.getByLabel('Город', { exact: true })).toBeVisible();
+      assert.ok(await visitor.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      await visitor.keyboard.press('Escape');
+      await expect(mobileFilters).toHaveAttribute('aria-expanded', 'false');
+      await expect(visitor.getByLabel('Город', { exact: true })).toHaveCount(0);
       await visitor.screenshot({ path: 'work/e2/catalog-mobile.png', fullPage: true });
       const edited = await page.request.patch(events[0].path, {
         headers,

@@ -109,7 +109,9 @@ test(
       );
       await page.route('https://js.stripe.com/**', (route) => route.abort('failed'));
       await page.goto(`${origin}/orders/${orderId}`);
-      await expect(page.getByText('Stripe sandbox · только тестовые карты')).toBeVisible();
+      await expect(
+        page.getByText('Тестовый режим оплаты · используйте тестовую карту'),
+      ).toBeVisible();
       await page.clock.fastForward(16000);
       await expect(
         page.getByRole('alert').filter({ hasText: 'Форма Stripe не загрузилась' }),

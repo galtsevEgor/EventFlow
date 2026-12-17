@@ -209,11 +209,11 @@ export class DraftClient {
     void fetch(socketPath, { method: 'HEAD', credentials: 'same-origin' })
       .then((response) => {
         void response.body?.cancel?.().catch(() => {});
-        if (this.stopped || this.received || this.status.connection === 'unavailable') return;
+        if (this.stopped || this.received || this.epoch || this.status.connection === 'unavailable')
+          return;
         if (
           response.status === 404 ||
           response.status === 405 ||
-          response.status === 426 ||
           response.status === 501 ||
           (response.status >= 200 && response.status < 300)
         ) {
@@ -308,7 +308,7 @@ export class DraftClient {
       /* onclose handles bounded retry or unavailability transition. */
     };
 
-    socket.onclose = () => {
+    socket.onclose = (event) => {
       if (this.stopped || this.socket !== socket) return;
       clearTimeout(this.connectDeadline);
       const hadSnapshot = this.received;
@@ -319,7 +319,8 @@ export class DraftClient {
         this.emit();
         return;
       }
-      if (!opened && !hadSnapshot) {
+      const transientClose = event?.code === 1012 || event?.code === 1013;
+      if (!opened && !hadSnapshot && !this.epoch && !transientClose) {
         this.preOpenFailures++;
         if (this.preOpenFailures >= MAX_CONSECUTIVE_PRE_OPEN_FAILURES) {
           this.markUnavailable();

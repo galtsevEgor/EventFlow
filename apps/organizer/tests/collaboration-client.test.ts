@@ -116,6 +116,51 @@ describe('DraftClient resilience and persistence debounce', () => {
     client.destroy();
   });
 
+  it('recovers a cached draft after two failed handshakes without discarding local edits', async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal('sessionStorage', createMemoryStorage());
+    vi.stubGlobal('window', createWindowStub());
+    vi.stubGlobal('location', new URL('https://eventflow.test/organizer/'));
+    vi.stubGlobal('WebSocket', FakeWebSocket);
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(null, { status: 426 })),
+    );
+
+    const organizationId = crypto.randomUUID();
+    const eventId = crypto.randomUUID();
+    const epoch = crypto.randomUUID();
+    const statuses: EditorStatus[] = [];
+    const open = () =>
+      new DraftClient(
+        organizationId,
+        eventId,
+        'actor',
+        (s) => statuses.push(s),
+        () => {},
+      );
+    const original = open();
+    FakeWebSocket.instances[0]!.openWithSnapshot(epoch);
+    FakeWebSocket.instances[0]!.failBeforeOpen();
+    original.doc.getText('description').insert(0, 'Offline edit ');
+    original.destroy();
+
+    const restored = open();
+    try {
+      expect(restored.doc.getText('description').toString()).toContain('Offline edit');
+      FakeWebSocket.instances[1]!.failBeforeOpen();
+      await vi.advanceTimersByTimeAsync(500);
+      FakeWebSocket.instances[2]!.failBeforeOpen();
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(FakeWebSocket.instances).toHaveLength(4);
+      FakeWebSocket.instances[3]!.openWithSnapshot(epoch);
+      expect(statuses.at(-1)?.connection).toBe('online');
+      expect(restored.doc.getText('description').toString()).toContain('Offline edit');
+    } finally {
+      restored.destroy();
+    }
+  });
+
   it('debounces sessionStorage writes to 350ms and flushes immediately on pagehide', async () => {
     vi.useFakeTimers();
     const store = createMemoryStorage();

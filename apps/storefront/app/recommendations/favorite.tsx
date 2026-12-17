@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { motion, useReducedMotion } from 'motion/react';
 import { Heart } from 'lucide-react';
@@ -103,9 +103,18 @@ function GuestFavoriteLink({ id }: { id: string }) {
   );
 }
 
+const subscribeToHydration = () => () => {};
+
 function Gate({ id }: { id: string }) {
   const { session } = useBuyer();
-  if (session.isPending) return null;
+  // The header can populate the shared session before this streamed subtree hydrates.
+  // Match the server's empty control on hydration, even when the cache is warm.
+  const hydrated = useSyncExternalStore(
+    subscribeToHydration,
+    () => true,
+    () => false,
+  );
+  if (!hydrated || session.isPending) return null;
   if (session.isError || !session.data.user) return <GuestFavoriteLink id={id} />;
   if (!session.data.user.emailVerified) {
     return (

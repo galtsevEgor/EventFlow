@@ -47,13 +47,21 @@ test(
       const canvas = buyer.locator('canvas');
       await expect(canvas).toHaveCount(1);
       await canvas.scrollIntoViewIfNeeded();
-      const checkout = buyer.getByRole('button', { name: 'Забронировать', exact: true });
-      await expect(checkout).toBeInViewport();
-      await expect(checkout).toBeDisabled();
+      const ticket = buyer.getByRole('complementary', { name: 'Ваш билет' });
+      const ticketCheckout = ticket.getByRole('button', { name: 'Забронировать', exact: true });
+      const dock = buyer.getByRole('complementary', {
+        name: 'Быстрое бронирование выбранных мест',
+      });
+      const dockCheckout = dock.getByRole('button', { name: 'Забронировать', exact: true });
+      await expect(ticketCheckout).toBeDisabled();
+      await expect(dock).toHaveCount(0);
       const point = await mappedSeatPoint(buyer, map, 'r1-s1');
       await buyer.touchscreen.tap(point.x, point.y);
       await expect(buyer.getByText(/Выбрано: 1 ·/)).toBeVisible();
-      await expect(checkout).toBeEnabled();
+      await expect(dock).toBeInViewport();
+      await expect(dockCheckout).toBeInViewport();
+      await expect(dockCheckout).toBeEnabled();
+      await expect(ticketCheckout).toBeEnabled();
       assert.equal(
         await buyer.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
         true,
@@ -65,7 +73,7 @@ test(
       });
       assert.equal(held.status(), 201);
       const rivalOrder = await held.json();
-      await buyer.getByRole('button', { name: 'Забронировать', exact: true }).click();
+      await dockCheckout.click();
       await expect(
         buyer.getByRole('alert').filter({ hasText: 'Одно из мест уже занято' }),
       ).toBeVisible();
@@ -95,7 +103,8 @@ test(
       const response = buyer.waitForResponse(
         (r) => r.request().method() === 'POST' && r.url().endsWith('/api/v1/orders'),
       );
-      await buyer.getByRole('button', { name: 'Забронировать', exact: true }).click();
+      await expect(dockCheckout).toBeInViewport();
+      await dockCheckout.click();
       const reserved = await response;
       assert.equal(reserved.status(), 201);
       await expect(buyer).toHaveURL(/\/orders\/[a-f0-9-]{36}$/);

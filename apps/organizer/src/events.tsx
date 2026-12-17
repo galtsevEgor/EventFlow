@@ -1,4 +1,4 @@
-import { lazy, Suspense, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -40,6 +40,13 @@ export function Events({ id, role }: { id: string; role: Schemas['Role'] }) {
   const subject = queryClient.getQueryData<Schemas['Session']>(['session'])?.user?.sub ?? '';
   const [collaborating, setCollaborating] = useState<Schemas['Draft'] | null>(null);
   const [cacheRevision, setCacheRevision] = useState(0);
+  const wasCollaborating = useRef(false);
+  useEffect(() => {
+    if (wasCollaborating.current && collaborating === null) {
+      setCacheRevision((v) => v + 1);
+    }
+    wasCollaborating.current = collaborating !== null;
+  }, [collaborating]);
   const events = useQuery(eventListOptions(id));
   const [editing, setEditing] = useState<Schemas['Draft'] | 'new' | null>(null);
   const [configuring, setConfiguring] = useState<Schemas['Draft'] | null>(null);
@@ -256,7 +263,6 @@ export function Events({ id, role }: { id: string; role: Schemas['Role'] }) {
         onOpenChange={(open) => {
           if (!open) {
             setCollaborating(null);
-            setCacheRevision((v) => v + 1);
             void invalidateEventList(id);
           }
         }}

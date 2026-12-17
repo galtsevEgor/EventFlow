@@ -110,7 +110,9 @@ test(
       await page.screenshot({ path: 'work/e3/seat-selection-mobile.png', fullPage: true });
       await seat(2).focus();
       await page.keyboard.press('Enter');
-      await page.getByRole('button', { name: 'Забронировать', exact: true }).click();
+      const dock = page.getByRole('complementary', { name: 'Быстрое бронирование выбранных мест' });
+      await expect(dock).toBeInViewport();
+      await dock.getByRole('button', { name: 'Забронировать', exact: true }).click();
       await expect(page).toHaveURL(/\/orders\/[a-f0-9-]+$/);
       const next = page.url().split('/').at(-1);
       await ageOrder(booking.db, next);
