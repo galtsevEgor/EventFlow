@@ -72,10 +72,15 @@ test(
       const staffSession = await f.session(replica, 'staff'),
         staff = await f.connect(replica, staffSession);
       assert.equal(staff.initial.canEdit, false);
+      const countDocuments = () =>
+        f.catalog.db.draftDocument.count({ where: { eventId: f.eventId } });
+      assert.equal(await countDocuments(), 0);
       staff.send(staff.edit());
       await staff.wait((frame) => frame.type === 'error');
-      assert.equal(await f.catalog.db.draftDocument.count(), 1);
+      assert.equal(await countDocuments(), 0);
       const forged = await f.connect(replica, session);
+      assert.equal(forged.initial.canEdit, true);
+      assert.equal(await countDocuments(), 1);
       forged.send({ ...forged.edit(), actor: 'forged-person' });
       await forged.wait((frame) => frame.type === 'error');
       assert.equal(
