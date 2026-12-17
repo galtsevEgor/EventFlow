@@ -5,6 +5,7 @@
 **Платформа продажи билетов, интерактивного выбора мест, онлайн/офлайн-допуска и аналитики мероприятий**
 
 [![CI](https://github.com/galtsevEgor/EventFlow/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/galtsevEgor/EventFlow/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-194C3F?style=flat-square)](LICENSE)
 ![Next.js 16](https://img.shields.io/badge/Next.js-16-181715?style=flat-square&logo=nextdotjs&logoColor=white)
 ![React 19](https://img.shields.io/badge/React-19-181715?style=flat-square&logo=react&logoColor=61DAFB)
 ![NestJS](https://img.shields.io/badge/NestJS-TypeScript-181715?style=flat-square&logo=nestjs&logoColor=E0234E)
