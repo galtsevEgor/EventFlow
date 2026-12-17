@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import pg from 'pg';
 import { Database } from '../../services/tickets/dist/database.js';
 
-export async function ticketsDatabase() {
+export async function ticketsDatabase({ nonUtcDefault = false } = {}) {
   const name = `eventflow_test_${randomUUID().replaceAll('-', '')}`;
   const admin = new pg.Client({
     host: '127.0.0.1',
@@ -26,6 +26,9 @@ export async function ticketsDatabase() {
   }
   try {
     await admin.query(`CREATE DATABASE "${name}" OWNER tickets`);
+    if (nonUtcDefault) {
+      await admin.query(`ALTER DATABASE "${name}" SET timezone = 'Europe/Chisinau'`);
+    }
     execFileSync(
       process.execPath,
       [

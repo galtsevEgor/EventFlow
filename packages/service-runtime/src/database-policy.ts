@@ -1,6 +1,7 @@
 export const prismaPostgresDefaults = {
   poolSize: { catalog: 12, booking: 12, payments: 10, tickets: 10 },
-  pool: { connectionTimeoutMillis: 3_000, statement_timeout: 5_000 },
+  // Keep raw timestamps consistent across hosts, including offline admission windows.
+  pool: { connectionTimeoutMillis: 3_000, statement_timeout: 5_000, options: '-c timezone=UTC' },
   transaction: { maxWait: 5_000, timeout: 10_000 },
 } as const;
 

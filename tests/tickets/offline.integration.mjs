@@ -3,7 +3,7 @@ import { createPublicKey, randomBytes, randomUUID, verify } from 'node:crypto';
 import test from 'node:test';
 import { OfflineCheckIn } from '../../services/tickets/dist/offline-check-in.js';
 import { OfflineCheckInController } from '../../services/tickets/dist/offline-check-in.controller.js';
-import { CheckInTicket } from '../../services/tickets/dist/check-in.js';
+import { CheckInTicket, OFFLINE_CLOCK_GRACE_MS } from '../../services/tickets/dist/check-in.js';
 import { QrCredentials } from '../../services/tickets/dist/qr-credentials.js';
 import { ticketsDatabase } from '../helpers/tickets-database.mjs';
 const status = (code) => (error) => error.getStatus() === code;
@@ -149,8 +149,27 @@ test('sync persists partial progress, replays lost replies after expiry, and fen
     const operation = {
       requestId: randomUUID(),
       credential: qr.reveal(ticket),
-      capturedAt: new Date(Date.parse(window.admissionEndsAt) + 60000).toISOString(),
+      capturedAt: new Date(Date.parse(manifest.issuedAt) + 30_000).toISOString(),
     };
+    for (const capturedAt of [
+      new Date(Date.parse(window.admissionEndsAt) + OFFLINE_CLOCK_GRACE_MS).toISOString(),
+      new Date(Date.parse(manifest.issuedAt) + OFFLINE_CLOCK_GRACE_MS + 30_000).toISOString(),
+      new Date(Date.parse(manifest.issuedAt) - OFFLINE_CLOCK_GRACE_MS - 5_000).toISOString(),
+    ]) {
+      const rejected = await service.sync(
+        'staff',
+        {
+          ...base,
+          operations: [{ requestId: randomUUID(), credential: qr.reveal(ticket), capturedAt }],
+        },
+        window,
+      );
+      assert.deepEqual(
+        [rejected.results[0].result, rejected.results[0].reason, rejected.results[0].admittedAt],
+        ['WINDOW_CLOSED', 'SNAPSHOT_EXPIRED', null],
+      );
+    }
+    assert.equal((await db.ticket.findUnique({ where: { id: ticket.id } })).usedAt, null);
     const first = await service.sync('staff', { ...base, operations: [operation] }, window);
     assert.equal(first.results[0].result, 'ADMITTED');
     assert.equal(first.results[0].reason, null);
@@ -192,7 +211,12 @@ test('sync persists partial progress, replays lost replies after expiry, and fen
           'staff',
           {
             ...base,
-            operations: [{ ...operation, capturedAt: new Date(Date.now() - 1000).toISOString() }],
+            operations: [
+              {
+                ...operation,
+                capturedAt: new Date(Date.parse(operation.capturedAt) - 1000).toISOString(),
+              },
+            ],
           },
           window,
         ),
@@ -224,7 +248,11 @@ test('sync persists partial progress, replays lost replies after expiry, and fen
             sessionId: next.sessionId,
             deviceId: scope.deviceId,
             operations: [
-              { ...operation, requestId: randomUUID(), credential: qr.reveal(concurrentTicket) },
+              {
+                requestId: randomUUID(),
+                credential: qr.reveal(concurrentTicket),
+                capturedAt: next.issuedAt,
+              },
             ],
           },
           window,
@@ -248,11 +276,93 @@ test('sync persists partial progress, replays lost replies after expiry, and fen
       {
         sessionId: refundSession.sessionId,
         deviceId: scope.deviceId,
-        operations: [{ ...operation, requestId: randomUUID(), credential: qr.reveal(refunded) }],
+        operations: [
+          {
+            requestId: randomUUID(),
+            credential: qr.reveal(refunded),
+            capturedAt: refundSession.issuedAt,
+          },
+        ],
       },
       window,
     );
     assert.equal(revoked.results[0].result, 'REFUNDED');
+    const closeTicket = await create();
+    const boundaryTicket = await create();
+    const uncappedTicket = await create();
+    const closeManifest = JSON.parse((await service.prepare('staff', scope, window)).payload);
+    const closedEndsAt = new Date(Date.parse(closeManifest.issuedAt) - 5_000);
+    const closedWindow = {
+      admissionStartsAt: new Date(closedEndsAt.getTime() - 120_000).toISOString(),
+      admissionEndsAt: closedEndsAt.toISOString(),
+    };
+    await db.offlineSession.update({
+      where: { id: closeManifest.sessionId },
+      data: {
+        issuedAt: new Date(closedEndsAt.getTime() - 60_000),
+        expiresAt: closedEndsAt,
+      },
+    });
+    const graced = await service.sync(
+      'staff',
+      {
+        sessionId: closeManifest.sessionId,
+        deviceId: scope.deviceId,
+        operations: [
+          {
+            requestId: randomUUID(),
+            credential: qr.reveal(closeTicket),
+            capturedAt: new Date(closedEndsAt.getTime() - 5_000).toISOString(),
+          },
+        ],
+      },
+      closedWindow,
+    );
+    assert.deepEqual([graced.results[0].result, graced.results[0].reason], ['ADMITTED', null]);
+    const atClose = await service.sync(
+      'staff',
+      {
+        sessionId: closeManifest.sessionId,
+        deviceId: scope.deviceId,
+        operations: [
+          {
+            requestId: randomUUID(),
+            credential: qr.reveal(boundaryTicket),
+            capturedAt: closedEndsAt.toISOString(),
+          },
+        ],
+      },
+      closedWindow,
+    );
+    assert.deepEqual(
+      [atClose.results[0].result, atClose.results[0].reason, atClose.results[0].admittedAt],
+      ['WINDOW_CLOSED', null, null],
+    );
+    assert.equal((await db.ticket.findUnique({ where: { id: boundaryTicket.id } })).usedAt, null);
+    await db.offlineSession.update({
+      where: { id: closeManifest.sessionId },
+      data: { expiresAt: new Date(closedEndsAt.getTime() - 1_000) },
+    });
+    const uncapped = await service.sync(
+      'staff',
+      {
+        sessionId: closeManifest.sessionId,
+        deviceId: scope.deviceId,
+        operations: [
+          {
+            requestId: randomUUID(),
+            credential: qr.reveal(uncappedTicket),
+            capturedAt: new Date(closedEndsAt.getTime() - 5_000).toISOString(),
+          },
+        ],
+      },
+      closedWindow,
+    );
+    assert.deepEqual(
+      [uncapped.results[0].result, uncapped.results[0].reason, uncapped.results[0].admittedAt],
+      ['WINDOW_CLOSED', 'SNAPSHOT_EXPIRED', null],
+    );
+    assert.equal((await db.ticket.findUnique({ where: { id: uncappedTicket.id } })).usedAt, null);
     assert.ok(!JSON.stringify(await db.checkIn.findMany()).includes(operation.credential));
   } finally {
     await fixture.close();

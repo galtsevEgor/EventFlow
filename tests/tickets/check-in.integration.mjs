@@ -6,9 +6,11 @@ import { QrCredentials } from '../../services/tickets/dist/qr-credentials.js';
 import { ticketsDatabase } from '../helpers/tickets-database.mjs';
 
 test('check-in fences concurrent staff, persists the first admission and replays a lost reply', async () => {
-  const fixture = await ticketsDatabase();
+  const fixture = await ticketsDatabase({ nonUtcDefault: true });
   const { db } = fixture;
   try {
+    const [session] = await db.$queryRaw`SELECT current_setting('TimeZone') AS zone`;
+    assert.equal(session.zone, 'UTC');
     const qr = new QrCredentials(`v1:${randomBytes(32).toString('hex')}`);
     const id = randomUUID();
     const eventId = randomUUID();

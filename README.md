@@ -23,6 +23,16 @@
 
 ---
 
+## What to verify
+
+EventFlow is a portfolio ticketing system. The [standalone demo](#быстрый-запуск) illustrates the buyer journey. The database and integration tests exercise the failure cases.
+
+| Scenario | Expected behavior | Test |
+| --- | --- | --- |
+| 100 buyers compete for the last seat across two service instances | One reservation wins | [Booking concurrency](tests/booking/concurrency.integration.mjs) |
+| Two operators scan one ticket or the first response gets lost | One admission, same result on replay | [Online admission](tests/tickets/check-in.integration.mjs) |
+| A scanner reconnects with stale or future-dated operations | Reject scans outside the permitted clock window and leave the ticket unused | [Offline synchronization](tests/tickets/offline.integration.mjs) |
+
 ## Обзор
 
 **EventFlow** — полнофункциональная event-платформа в монорепозитории (`pnpm` + `Turborepo`), спроектированная вокруг строгой доменной изоляции сервисов, предсказуемых транзакций бронирования и тактильного интерфейса в стиле *Soft Modern Editorial*.
@@ -237,6 +247,10 @@ pnpm dev
 ---
 
 ## Проверки и качество кода
+
+В полном стеке после миграций запустите `pnpm test:booking` для проверки конкуренции и `pnpm test:tickets` для онлайн- и офлайн-допуска. Тест с сотней запросов проверяет единственность брони. Его результат не измеряет пропускную способность сервиса.
+
+Пулы PostgreSQL для Prisma явно задают UTC. Проверка допуска создаёт временную БД с часовым поясом `Europe/Chisinau` и проверяет часовой пояс сессии. При настройке подключения не переопределяйте `options` в URL базы.
 
 ```bash
 # Политика репозитория, границы модулей, OpenAPI/JSON-схемы, Prettier, ESLint, TypeScript и unit-тесты
